@@ -20,12 +20,17 @@ export interface IconActionButtonProps {
   icon: IconActionButtonIconName;
   onPress: (event: GestureResponderEvent) => void;
   accessibilityLabel: string;
+  title?: string;
   tone?: IconActionTone;
   variant?: IconActionVariant;
   /** Layout box size in dp; hitSlop expands the target to the platform minimum. */
   size?: number;
   iconSize?: number;
   disabled?: boolean;
+  /** Persistent toggle state; maps to aria-pressed on web. */
+  pressed?: boolean;
+  /** Optional web tab order override, used by roving-focus toolbars. */
+  tabIndex?: number;
   selected?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -37,11 +42,14 @@ export function IconActionButton({
   icon,
   onPress,
   accessibilityLabel,
+  title,
   tone = 'neutral',
   variant = 'plain',
   size = MIN_TOUCH_TARGET,
   iconSize = 20,
   disabled = false,
+  pressed,
+  tabIndex,
   selected = false,
   loading = false,
   style,
@@ -49,6 +57,11 @@ export function IconActionButton({
 }: IconActionButtonProps) {
   const { colors } = useTheme();
   const unavailable = disabled || loading;
+  const nativeDomProps = {
+    title: title ?? accessibilityLabel,
+    ...(tabIndex === undefined ? {} : { tabIndex }),
+    ...(pressed === undefined ? {} : { 'aria-pressed': pressed }),
+  };
   const minimumTouchTarget = Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
   const hitSlop = Math.max(HIT_SLOP.top, (minimumTouchTarget - size) / 2);
   const color =
@@ -72,9 +85,10 @@ export function IconActionButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: unavailable, selected, busy: loading }}
+      accessibilityState={{ disabled: unavailable, selected: pressed ?? selected, busy: loading }}
       disabled={unavailable}
       onPress={onPress}
+      {...(nativeDomProps as any)}
       testID={testID}
       hitSlop={hitSlop}
       style={({ pressed }) => [
