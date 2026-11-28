@@ -3,8 +3,8 @@
 ## IconActionButton 工具栏与切换状态
 
 - **稳定任务**：执行纯图标动作，或在图标语义明确时控制画布、预览等工作区。
-- **API**：必传 `accessibilityLabel`；`title` 可覆盖默认原生提示，缺省时使用可访问名称。`pressed` 用于持续开/关状态，在 Web 暴露 `aria-pressed` 并同步到无障碍状态；`selected` 继续服务既有选择语义；可选 `tabIndex` 供 Web 宿主工具栏实现单焦点和方向键导航。
-- **状态**：`disabled` 与 `loading` 继续使用原生不可操作状态；`pressed` 的具体视觉表现由调用方通过 `variant` / `tone` 表达，避免组件自行推断业务含义。
+- **API**：必传 `accessibilityLabel`；`title` 可覆盖默认原生提示，缺省时使用可访问名称。`pressed` 用于持续开/关状态，在 Web 暴露 `aria-pressed` 并同步到无障碍状态；`selected` 继续服务既有选择语义；可选 `tabIndex` 供 Web 宿主工具栏实现单焦点和方向键导航。Web 工具栏可用 `ariaDisabled` 暴露 `aria-disabled`，并保留方向键可达性。
+- **状态**：`disabled` 与 `loading` 继续使用原生不可操作状态；`ariaDisabled` 会阻止回调和呈现禁用反馈，在 Web 保持可聚焦，在原生端转为原生禁用状态；`pressed` 的具体视觉表现由调用方通过 `variant` / `tone` 表达，避免组件自行推断业务含义。
 - **边界**：不承载可见文案；有文案的操作仍使用 `ActionButton`。禁用状态不保留键盘焦点，适合不可用的普通操作；工具栏的方向键焦点移动由宿主工具栏处理。
 
 ## ActionButton 尾随图标契约

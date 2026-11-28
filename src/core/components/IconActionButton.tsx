@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -27,10 +27,12 @@ export interface IconActionButtonProps {
   size?: number;
   iconSize?: number;
   disabled?: boolean;
+  /** Keeps an unavailable Web toolbar command focusable; activation remains blocked. */
+  ariaDisabled?: boolean;
   /** Persistent toggle state; maps to aria-pressed on web. */
   pressed?: boolean;
   /** Optional web tab order override, used by roving-focus toolbars. */
-  tabIndex?: number;
+  tabIndex?: 0 | -1;
   selected?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -48,6 +50,7 @@ export function IconActionButton({
   size = MIN_TOUCH_TARGET,
   iconSize = 20,
   disabled = false,
+  ariaDisabled = false,
   pressed,
   tabIndex,
   selected = false,
@@ -56,14 +59,20 @@ export function IconActionButton({
   testID,
 }: IconActionButtonProps) {
   const { colors } = useTheme();
+  const buttonRef = useRef<any>(null);
   const unavailable = disabled || loading;
-  const nativeDomProps = {
-    title: title ?? accessibilityLabel,
-    ...(tabIndex === undefined ? {} : { tabIndex }),
-    ...(pressed === undefined ? {} : { 'aria-pressed': pressed }),
-  };
+  const unavailableForInteraction = unavailable || ariaDisabled;
+  const keepFocusable = Platform.OS === 'web' && ariaDisabled && !unavailable;
   const minimumTouchTarget = Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
   const hitSlop = Math.max(HIT_SLOP.top, (minimumTouchTarget - size) / 2);
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const button = buttonRef.current as HTMLElement | null;
+    if (!button) return;
+    button.title = title ?? accessibilityLabel;
+    if (unavailableForInteraction) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+  }, [accessibilityLabel, title, unavailableForInteraction]);
   const color =
     tone === 'primary'
       ? colors.primary
@@ -83,17 +92,23 @@ export function IconActionButton({
 
   return (
     <Pressable
+      ref={buttonRef}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: unavailable, selected: pressed ?? selected, busy: loading }}
-      disabled={unavailable}
-      onPress={onPress}
-      {...(nativeDomProps as any)}
+      accessibilityState={{ disabled: unavailableForInteraction, selected: pressed ?? selected, busy: loading }}
+      tabIndex={tabIndex}
+      aria-pressed={pressed}
+      aria-disabled={Platform.OS === 'web' ? unavailableForInteraction : undefined}
+      disabled={unavailableForInteraction && !keepFocusable}
+      onPress={(event) => {
+        if (unavailableForInteraction) return;
+        onPress(event);
+      }}
       testID={testID}
       hitSlop={hitSlop}
       style={({ pressed }) => [
         styles.button,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: fill, opacity: unavailable ? 0.45 : pressed ? 0.75 : 1 },
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: fill, opacity: unavailableForInteraction ? 0.45 : pressed ? 0.75 : 1 },
         style,
       ]}
     >
