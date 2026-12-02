@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { FontSize, Radius, Shadow, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
-import { ActionButton } from './ActionButton';
+import { ActionButton, type ActionButtonIconName } from './ActionButton';
 import { AppText as Text } from './AppText';
 import { Divider } from './Divider';
 
@@ -43,6 +43,8 @@ export interface ListCardActionProps {
   children: React.ReactNode;
   onPress: (event: GestureResponderEvent) => void;
   tone?: ListCardActionTone;
+  /** Optional decorative icon before the visible action label. */
+  icon?: ActionButtonIconName;
   disabled?: boolean;
   loading?: boolean;
   accessibilityLabel?: string;
@@ -250,6 +252,7 @@ function CardAction({
   children,
   onPress,
   tone = 'neutral',
+  icon,
   disabled = false,
   loading = false,
   accessibilityLabel,
@@ -270,6 +273,7 @@ function CardAction({
       variant="text"
       size="md"
       textColor={textColor}
+      icon={icon}
       disabled={disabled}
       loading={loading}
       accessibilityLabel={accessibilityLabel}

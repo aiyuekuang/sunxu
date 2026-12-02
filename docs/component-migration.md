@@ -37,6 +37,7 @@
 - **动作和数据边界**：操作、权限、业务状态和回调由宿主提供；组件只负责呈现和交互。左滑只展开操作区，不直接提交删除等高风险动作。滑动区内每项操作都须保留键盘和辅助技术可到达的非手势入口（如该记录详情中的操作菜单）；关键操作还须有清楚可见的非手势入口。
 - **行点击与组合**：卡片含有 `ListCard.Actions` 时，详情点击由 `ListCard.onPress` 持有；组件只将卡片信息区设为详情触控区，底部操作区作为并列按钮，不会被详情按钮包裹。`ListCard.Action` 自动阻止事件冒泡。此时 `SwipeableRow` 只承载左滑操作，不设置 `SwipeableRow.onPress`，避免整行按钮包裹内部按钮。没有卡片内操作区时，详情点击可由 `SwipeableRow.onPress` 或 `ListCard.onPress` 持有，两者不要同时设置。
 - **API 与边界**：`ListCard.Action` 提供 `neutral`、`primary`、`success`、`warning`、`danger` 语义色，以及禁用、加载、无障碍名称和提示；`ListCard.Actions` 自动插入分隔线，开发态发现超过 3 个可见操作时只警告、不截断或丢弃动作。组件不会自动替宿主拆分溢出动作；宿主将低频/第 4 项起的动作传给外层 `SwipeableRow.rightActions`。非交互提示内容可继续放在 `ListCard.Actions` 中，并显示在按钮栏上方。
+- **可选图标**：`ListCard.Action` 的 `icon` 使用 `ActionButtonIconName`，在可见文案前呈现与文字同色的装饰图标。默认仅显示文字。整项仍为一个按钮，字符串文案作为默认无障碍名称，可用 `accessibilityLabel` 指定更完整的名称。加载时进度指示器占用图标位置，禁用、按压与触控尺寸沿用 `ActionButton`。
 - **最近邻替代及拒绝原因**：把多个动作做成上下堆叠的大按钮会拉长每条记录并让次要动作获得过高视觉权重；把 4 个以上按钮全部常驻则会挤压记录信息，因此不采用这两种布局。
 
 ```tsx
@@ -59,9 +60,10 @@
     <ListCard.Actions>
       <ListCard.Action
         tone="primary"
+        icon="text-box-edit-outline"
         onPress={() => openPrimaryAction(item)}
       >
-        主要操作
+        录入
       </ListCard.Action>
       <ListCard.Action
         onPress={() => openPhotoCheck(item)}

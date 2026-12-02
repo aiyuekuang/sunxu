@@ -492,6 +492,7 @@ function ComponentExamples({
                 <ListCard.Actions>
                   <ListCard.Action
                     tone="primary"
+                    icon="text-box-edit-outline"
                     onPress={() => {
                       setFeedback('已触发录入示例');
                     }}
