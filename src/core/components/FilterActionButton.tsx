@@ -1,10 +1,28 @@
 import { Ionicons } from '@expo/vector-icons';
-import { type StyleProp, StyleSheet, TouchableOpacity, View, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  type StyleProp,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { AppText as Text } from './AppText';
-import { FontSize, MIN_TOUCH_TARGET, Radius, Spacing } from '../theme/tokens';
+import {
+  ControlSize,
+  FontSize,
+  MIN_TOUCH_TARGET,
+  MIN_TOUCH_TARGET_ANDROID,
+  Radius,
+  Spacing,
+} from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
-const COMPACT_CONTROL_HIT_SLOP = { top: 4, right: 0, bottom: 4, left: 0 } as const;
+const MIN_FILTER_TOUCH_TARGET =
+  Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
+const FILTER_CONTROL_HIT_SLOP = Math.ceil(
+  Math.max(0, MIN_FILTER_TOUCH_TARGET - ControlSize.control) / 2,
+);
 
 export interface FilterActionButtonProps {
   label?: string;
@@ -14,7 +32,7 @@ export interface FilterActionButtonProps {
   expanded?: boolean;
   /** 仅显示筛选图标；保留可访问名称和筛选数量提示。 */
   iconOnly?: boolean;
-  /** 密集筛选条使用紧凑视觉高度，触控扩展由 hitSlop 保留。 */
+  /** 密集筛选条的呈现变体；透明触控区仍满足平台最小尺寸。 */
   size?: 'default' | 'compact';
   /** 视觉层级；plain 用于密集工具栏中的无背景入口，默认保留 surface 样式。 */
   appearance?: 'surface' | 'plain';
@@ -60,7 +78,16 @@ export function FilterActionButton({
       ]}
       onPress={onPress}
       activeOpacity={0.7}
-      hitSlop={COMPACT_CONTROL_HIT_SLOP}
+      hitSlop={
+        iconOnly
+          ? undefined
+          : {
+              top: FILTER_CONTROL_HIT_SLOP,
+              right: 0,
+              bottom: FILTER_CONTROL_HIT_SLOP,
+              left: 0,
+            }
+      }
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ expanded, selected: isActive }}
@@ -102,22 +129,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.xs,
-    minHeight: 36,
+    minHeight: ControlSize.control,
     borderRadius: Radius.xl,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
   },
   iconOnlyButton: {
-    minWidth: MIN_TOUCH_TARGET,
-    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_FILTER_TOUCH_TARGET,
+    minHeight: MIN_FILTER_TOUCH_TARGET,
     borderRadius: Radius.full,
     paddingHorizontal: 0,
     paddingVertical: 0,
   },
   compactIconOnlyButton: {
-    minWidth: MIN_TOUCH_TARGET - Spacing.sm,
-    minHeight: MIN_TOUCH_TARGET - Spacing.sm,
+    minWidth: MIN_FILTER_TOUCH_TARGET,
+    minHeight: MIN_FILTER_TOUCH_TARGET,
   },
   label: {
     fontSize: FontSize.xs,

@@ -1,8 +1,17 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { FontSize, MIN_TOUCH_TARGET, Radius, Spacing } from '../theme/tokens';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import {
+  FontSize,
+  MIN_TOUCH_TARGET,
+  MIN_TOUCH_TARGET_ANDROID,
+  Radius,
+  Spacing,
+} from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { AppText as Text } from './AppText';
+
+const DATE_RANGE_TOUCH_TARGET =
+  Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
 
 export type DateRangeValue = [startDate: string, endDate: string];
 
@@ -126,7 +135,7 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   option: {
-    minHeight: MIN_TOUCH_TARGET,
+    minHeight: DATE_RANGE_TOUCH_TARGET,
     paddingHorizontal: Spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.md,

@@ -1,10 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { FontSize, MIN_TOUCH_TARGET, Spacing } from '../theme/tokens';
+import {
+  ControlSize,
+  FontSize,
+  MIN_TOUCH_TARGET,
+  MIN_TOUCH_TARGET_ANDROID,
+  Spacing,
+} from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
-const COMPACT_CONTROL_HIT_SLOP = { top: 4, right: 0, bottom: 4, left: 0 } as const;
+const MIN_FILTER_TOUCH_TARGET =
+  Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
+const FILTER_CONTROL_HIT_SLOP = Math.ceil(
+  Math.max(0, MIN_FILTER_TOUCH_TARGET - ControlSize.control) / 2,
+);
 
 export interface FilterQuickControlProps {
   label: string;
@@ -31,7 +41,12 @@ export function FilterQuickControl({
       style={styles.control}
       onPress={onPress}
       activeOpacity={0.7}
-      hitSlop={COMPACT_CONTROL_HIT_SLOP}
+      hitSlop={{
+        top: FILTER_CONTROL_HIT_SLOP,
+        right: 0,
+        bottom: FILTER_CONTROL_HIT_SLOP,
+        left: 0,
+      }}
       accessibilityRole="button"
       accessibilityState={{ expanded, selected: active }}
       accessibilityLabel={accessibilityLabel ?? label}
@@ -71,7 +86,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    minHeight: MIN_TOUCH_TARGET - Spacing.sm,
+    minHeight: ControlSize.control,
     paddingHorizontal: Spacing.xs,
     paddingVertical: Spacing.xs,
   },

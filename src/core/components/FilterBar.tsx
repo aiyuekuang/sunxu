@@ -12,6 +12,7 @@ import {
   Dimensions,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Switch,
@@ -30,6 +31,9 @@ import { FilterQuickControl } from './FilterQuickControl';
 import { FormField } from './FormField';
 import { FullScreenModal } from './FullScreenModal';
 import { SelectableChip } from './SelectableChip';
+
+const FILTER_ROW_TOUCH_TARGET =
+  Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
 
 export interface FilterOption {
   label: string;
@@ -568,8 +572,7 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
     saveEnabled,
   ]);
 
-  const quickRowHeight =
-    leadingExtra || extra ? MIN_TOUCH_TARGET : MIN_TOUCH_TARGET - Spacing.sm;
+  const quickRowHeight = FILTER_ROW_TOUCH_TARGET;
 
   return (
     <>
@@ -880,23 +883,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    height: MIN_TOUCH_TARGET - Spacing.sm,
+    height: FILTER_ROW_TOUCH_TARGET,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 0,
   },
   quickScroll: {
     flex: 1,
-    height: MIN_TOUCH_TARGET - Spacing.sm,
+    height: FILTER_ROW_TOUCH_TARGET,
   },
   advancedAction: {
-    height: MIN_TOUCH_TARGET - Spacing.sm,
+    height: FILTER_ROW_TOUCH_TARGET,
     alignItems: 'center',
     marginLeft: Spacing.xs,
   },
   quickScrollContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: MIN_TOUCH_TARGET - Spacing.sm,
+    height: FILTER_ROW_TOUCH_TARGET,
     gap: Spacing.xs,
     paddingRight: Spacing.sm,
   },
@@ -927,7 +930,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    minHeight: MIN_TOUCH_TARGET,
+    minHeight: FILTER_ROW_TOUCH_TARGET,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   dropdownItemText: {

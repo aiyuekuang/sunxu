@@ -1,8 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, TouchableOpacity, type ViewStyle } from 'react-native';
 import { AppText as Text } from './AppText';
-import { FontSize, MIN_TOUCH_TARGET, Radius, Spacing } from '../theme/tokens';
+import {
+  ControlSize,
+  FontSize,
+  MIN_TOUCH_TARGET,
+  MIN_TOUCH_TARGET_ANDROID,
+  Radius,
+  Spacing,
+} from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import {
   type EntityPickerCategoryOption,
@@ -11,6 +18,12 @@ import {
   EntityPickerModal,
 } from './EntityPickerModal';
 import { FilterQuickControl } from './FilterQuickControl';
+
+const ENTITY_FILTER_TOUCH_TARGET =
+  Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
+const ENTITY_FILTER_HIT_SLOP = Math.ceil(
+  Math.max(0, ENTITY_FILTER_TOUCH_TARGET - ControlSize.control) / 2,
+);
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -136,7 +149,12 @@ function EntityFilterChipInner<T>({
           ]}
           onPress={() => setModalVisible(true)}
           activeOpacity={0.7}
-          hitSlop={{ top: 4, right: 0, bottom: 4, left: 0 }}
+          hitSlop={{
+            top: isCompact ? ENTITY_FILTER_HIT_SLOP : 0,
+            right: 0,
+            bottom: isCompact ? ENTITY_FILTER_HIT_SLOP : 0,
+            left: 0,
+          }}
           accessibilityRole="button"
           accessibilityState={{ selected: isActive }}
           accessibilityLabel={isActive ? `${label}：${value.display}` : `选择${label}`}
@@ -233,7 +251,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    minHeight: MIN_TOUCH_TARGET,
+    minHeight: ENTITY_FILTER_TOUCH_TARGET,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs + 2,
     borderRadius: Radius.full,
@@ -245,7 +263,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    minHeight: 36,
+    minHeight: ControlSize.control,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.md,
