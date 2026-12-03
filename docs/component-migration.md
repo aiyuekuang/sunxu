@@ -1,5 +1,13 @@
 # 组件盘点与精选规范
 
+## 2026-12-03 列表卡片、详情字段与内嵌状态
+
+- `ListCard.Title` 在同一行空间不足时允许收缩，类型、状态标签可直接使用 `Badge`，标题仍沿用 `numberOfLines` 控制换行。
+- `InfoRow` 的标签和图标可一起收缩。使用 `icon` 指定共享图标，使用 `valueNumberOfLines={0}` 展示全文，使用 `valueSelectable` 支持复制只读值。默认保留两行，交互行的点击优先，仍可通过 `right` 传入专用控件。
+- `EmptyState variant="inline"` 用于详情分区、表单或附属结果区。它省去图标和大块留白。`tone="error"` 给加载失败提供错误语义和颜色，重试使用 `action`，可携带 `loading`、`disabled` 和读屏名称。旧 `compact` 保持可用。
+- `SelectionIndicator` 统一单选和复选外观，通过 `kind`、`selected` 与可选 `disabled` 接收受控状态。它本身是装饰图标，点击和读屏角色由所在行或 `CheckboxField` 持有。单选 `ListCard` 会将 `selected` 映射为读屏的勾选状态。
+- Catalog 展示带图标、支持换行并可复制的详情字段，以及无图标的内嵌空状态。此次按源码与类型检查验收，设备渲染尚未验证。
+
 ## 2026-12-03 应用提示与底栏长按
 
 - 在主题 Provider 内用 `DialogHost` 包裹应用。页面和业务回调可用 `showAppDialog({ title, message, actions, dismissible })` 打开短时说明、确认或重试提示。省略 `actions` 时显示「我知道了」。每项操作提供 `label`，并可指定 `role`（`default`、`cancel`、`destructive`）和 `onPress`。

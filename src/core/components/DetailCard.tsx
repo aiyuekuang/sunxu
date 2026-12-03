@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import type React from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { AppText as Text } from './AppText';
-import { FontSize, Radius, Shadow, Spacing } from '../theme/tokens';
+import { FontSize, IconSize, Radius, Shadow, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { Icon, type IconName } from './Icon';
 
 export interface DetailCardProps {
   title?: string;
@@ -56,7 +57,12 @@ export function DetailCard({
 
 export interface InfoRowProps {
   label: string;
+  icon?: IconName;
   value?: string | number | null;
+  /** Defaults to two lines. Pass 0 for full-length descriptions or addresses. */
+  valueNumberOfLines?: number;
+  /** Allow copying a read-only value. */
+  valueSelectable?: boolean;
   /** 是否为最后一行（不显示底部分隔线） */
   last?: boolean;
   /** 右侧自定义渲染 */
@@ -65,7 +71,9 @@ export interface InfoRowProps {
   onPress?: () => void;
 }
 
-export function InfoRow({ label, value, last, right, onPress }: InfoRowProps) {
+export function InfoRow({
+  label, icon, value, valueNumberOfLines = 2, valueSelectable, last, right, onPress,
+}: InfoRowProps) {
   const { colors } = useTheme();
   const borderStyle = last
     ? null
@@ -73,12 +81,16 @@ export function InfoRow({ label, value, last, right, onPress }: InfoRowProps) {
 
   const content = (
     <>
-      <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <View style={styles.rowLabelGroup}>
+        {icon ? <Icon name={icon} size={IconSize.sm} /> : null}
+        <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>{label}</Text>
+      </View>
       {right ?? (
         <View style={styles.rowRight}>
           <Text
             style={[styles.rowValue, { color: onPress ? colors.primary : colors.text }]}
-            numberOfLines={2}
+            numberOfLines={valueNumberOfLines}
+            selectable={valueSelectable && !onPress}
           >
             {value ?? '-'}
           </Text>
@@ -147,13 +159,21 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     fontSize: FontSize.base,
-    flexShrink: 0,
+    flexShrink: 1,
+  },
+  rowLabelGroup: {
+    maxWidth: '45%',
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
   },
   rowRight: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
     justifyContent: 'flex-end',
+    minWidth: 0,
     gap: 2,
   },
   rowValue: {

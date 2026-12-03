@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { ActionButton } from './ActionButton';
 import { AppText as Text } from './AppText';
-import { FontSize, Radius, Spacing } from '../theme/tokens';
+import { FontSize, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
 export interface EmptyStateProps {
@@ -10,57 +11,77 @@ export interface EmptyStateProps {
   description?: string;
   /** 紧凑模式，用于内嵌在卡片/表单中的子列表 */
   compact?: boolean;
+  /** A text-only result inside an existing section. Overrides compact when provided. */
+  variant?: 'default' | 'compact' | 'inline';
+  tone?: 'neutral' | 'error';
   /** 操作按钮（如"重试"） */
-  action?: { label: string; onPress: () => void };
+  action?: {
+    label: string;
+    onPress: () => void;
+    accessibilityLabel?: string;
+    disabled?: boolean;
+    loading?: boolean;
+    testID?: string;
+  };
 }
 
 export function EmptyState({
-  icon = 'folder-open-outline',
+  icon,
   title,
   description,
   compact,
+  variant = compact ? 'compact' : 'default',
+  tone = 'neutral',
   action,
 }: EmptyStateProps) {
   const { colors } = useTheme();
 
-  if (compact) {
-    return (
-      <View style={styles.compactContainer}>
-        <Ionicons name={icon} size={28} color={colors.textTertiary} />
-        <Text style={[styles.compactTitle, { color: colors.textMuted }]}>{title}</Text>
-        {description && (
-          <Text style={[styles.compactDesc, { color: colors.textTertiary }]}>{description}</Text>
-        )}
-        {action && (
-          <Pressable
-            style={[styles.compactActionBtn, { backgroundColor: colors.primary }]}
-            onPress={action.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-          >
-            <Text style={[styles.compactActionText, { color: colors.textOnPrimary }]}>
-              {action.label}
-            </Text>
-          </Pressable>
-        )}
-      </View>
-    );
-  }
+  const inline = variant === 'inline';
+  const compactLayout = variant === 'compact';
+  const isError = tone === 'error';
+  const glyph = icon ?? (isError ? 'alert-circle-outline' : 'folder-open-outline');
 
   return (
-    <View style={styles.container}>
-      <Ionicons name={icon} size={36} color={colors.textTertiary} />
-      <Text style={[styles.title, { color: colors.textMuted }]}>{title}</Text>
-      {description && <Text style={[styles.desc, { color: colors.textMuted }]}>{description}</Text>}
+    <View style={inline ? styles.inlineContainer : compactLayout ? styles.compactContainer : styles.container}>
+      {inline ? null : (
+        <Ionicons
+          name={glyph}
+          size={compactLayout ? 28 : 36}
+          color={isError ? colors.error : colors.textTertiary}
+          accessible={false}
+        />
+      )}
+      <Text
+        style={[
+          inline ? styles.inlineTitle : compactLayout ? styles.compactTitle : styles.title,
+          { color: isError ? colors.error : colors.textMuted },
+        ]}
+        accessibilityRole={isError ? 'alert' : undefined}
+        accessibilityLiveRegion="polite"
+      >
+        {title}
+      </Text>
+      {description ? (
+        <Text style={[
+          inline ? styles.inlineDescription : compactLayout ? styles.compactDesc : styles.desc,
+          { color: compactLayout ? colors.textTertiary : colors.textMuted },
+        ]}>
+          {description}
+        </Text>
+      ) : null}
       {action && (
-        <Pressable
-          style={[styles.actionBtn, { backgroundColor: colors.primary }]}
+        <ActionButton
+          variant={inline ? 'text' : 'primary'}
+          size={variant === 'default' ? 'md' : 'sm'}
+          style={inline ? styles.inlineAction : styles.action}
           onPress={action.onPress}
-          accessibilityRole="button"
-          accessibilityLabel={action.label}
+          accessibilityLabel={action.accessibilityLabel}
+          disabled={action.disabled}
+          loading={action.loading}
+          testID={action.testID}
         >
-          <Text style={[styles.actionText, { color: colors.textOnPrimary }]}>{action.label}</Text>
-        </Pressable>
+          {action.label}
+        </ActionButton>
       )}
     </View>
   );
@@ -86,20 +107,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-  actionBtn: {
-    minWidth: Spacing['4xl'],
-    minHeight: Spacing['4xl'],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
-  },
-  actionText: {
-    fontSize: FontSize.sm,
-    fontWeight: '600',
-  },
+  action: { marginTop: Spacing.sm },
   compactContainer: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -115,18 +123,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     textAlign: 'center',
   },
-  compactActionBtn: {
-    minWidth: Spacing['4xl'],
-    minHeight: Spacing['4xl'],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.sm,
-  },
-  compactActionText: {
-    fontSize: FontSize.xs,
-    fontWeight: '600',
-  },
+  inlineContainer: { gap: Spacing.xs, paddingVertical: Spacing.xs },
+  inlineTitle: { fontSize: FontSize.sm },
+  inlineDescription: { fontSize: FontSize.xs },
+  inlineAction: { alignSelf: 'flex-start' },
 });

@@ -20,6 +20,7 @@ import {
   DetailScreenContainer,
   DialogHost,
   Divider,
+  EmptyState,
   ErrorBoundary,
   EntityFilterChip,
   FAB,
@@ -45,6 +46,7 @@ import {
   SearchBar,
   ScalePressable,
   SelectableChip,
+  SelectionIndicator,
   SectionCard,
   SettingsRow,
   Spacing,
@@ -348,6 +350,7 @@ function ComponentExamples({
   const [listCardExpanded, setListCardExpanded] = useState(false);
   const [listCardSelected, setListCardSelected] = useState(false);
   const [checkboxValue, setCheckboxValue] = useState(false);
+  const [preferredChannel, setPreferredChannel] = useState('phone');
   const [switchValue, setSwitchValue] = useState(false);
   const [swipeActionLoading, setSwipeActionLoading] = useState(false);
   const [iconActionLoading, setIconActionLoading] = useState(false);
@@ -569,6 +572,23 @@ function ComponentExamples({
               value={checkboxValue}
               onValueChange={setCheckboxValue}
             />
+            {([
+              { key: 'phone', label: '电话联系' },
+              { key: 'email', label: '邮件联系' },
+            ] as const).map(({ key, label }) => (
+              <ListCard
+                key={key}
+                accessibilityRole="radio"
+                accessibilityLabel={label}
+                selected={preferredChannel === key}
+                onPress={() => setPreferredChannel(key)}
+              >
+                <ListCard.Header>
+                  <ListCard.Title>{label}</ListCard.Title>
+                  <SelectionIndicator kind="radio" selected={preferredChannel === key} />
+                </ListCard.Header>
+              </ListCard>
+            ))}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
               <Icon name="information-outline" />
               <AppText style={{ color: colors.textSecondary }}>信息图标配合可见说明文字</AppText>
@@ -1257,8 +1277,19 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
           <InfoRow label="客户名称" value="青禾精密制造" />
           <InfoRow label="客户编码" value="CUS-2026-0184" />
           <InfoRow label="联系人" value="林经理" />
-          <InfoRow label="联系电话" value="138 0000 1840" last />
+          <InfoRow label="联系电话" value="138 0000 1840" valueSelectable />
+          <InfoRow
+            label="收件地址"
+            icon="map-marker-outline"
+            value="江宁区长青路 18 号青禾园区南门，办公楼二楼前台。送达前请联系收件人。"
+            valueNumberOfLines={0}
+            valueSelectable
+            last
+          />
         </DetailCard>
+        <SectionCard title="最近跟进">
+          <EmptyState variant="inline" title="暂无跟进记录" />
+        </SectionCard>
         <DetailCard title="合作状态">
           <View style={styles.statusLine}>
             <AppText>当前状态</AppText>

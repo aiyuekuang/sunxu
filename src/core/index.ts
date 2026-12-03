@@ -69,6 +69,7 @@ export * from './components/SearchBar';
 export * from './components/ScreenContainer';
 export * from './components/ScalePressable';
 export * from './components/SectionCard';
+export * from './components/SelectionIndicator';
 export * from './components/SettingsRow';
 export * from './components/SelectableChip';
 export * from './components/Skeleton';

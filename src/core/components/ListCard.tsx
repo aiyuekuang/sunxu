@@ -11,12 +11,12 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FontSize, Radius, Shadow, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { ActionButton, type ActionButtonIconName } from './ActionButton';
 import { AppText as Text } from './AppText';
 import { Divider } from './Divider';
+import { SelectionIndicator } from './SelectionIndicator';
 
 export interface ListCardProps {
   /** Makes the card the primary action. With Actions, only the information area is tappable. */
@@ -121,6 +121,12 @@ export function ListCard({
 }: ListCardProps) {
   const { colors } = useTheme();
   const cardSelected = selected || Boolean(selection?.checked);
+  const contentAccessibilityState = {
+    disabled,
+    selected: cardSelected,
+    expanded,
+    checked: checked ?? (accessibilityRole === 'radio' ? selected : undefined),
+  };
 
   const cardChildren = flattenFragments(children);
   const actionSections = cardChildren.filter(
@@ -163,12 +169,7 @@ export function ListCard({
             { opacity: selectionDisabled ? 0.45 : pressed ? 0.72 : 1 },
           ]}
         >
-          <MaterialCommunityIcons
-            name={selection.checked ? 'checkbox-marked' : 'checkbox-blank-outline'}
-            size={22}
-            color={selection.checked ? colors.primary : colors.textTertiary}
-            accessible={false}
-          />
+          <SelectionIndicator kind="checkbox" selected={selection.checked} />
         </Pressable>
         <View style={styles.selectionBody}>
           {contentChildren.length > 0 ? (
@@ -182,7 +183,7 @@ export function ListCard({
                 accessibilityRole={accessibilityRole}
                 accessibilityLabel={accessibilityLabel}
                 accessibilityHint={accessibilityHint}
-                accessibilityState={{ disabled, selected: cardSelected, expanded, checked }}
+                accessibilityState={contentAccessibilityState}
               >
                 {contentChildren}
               </TouchableOpacity>
@@ -214,7 +215,7 @@ export function ListCard({
               accessibilityRole={accessibilityRole}
               accessibilityLabel={accessibilityLabel}
               accessibilityHint={accessibilityHint}
-              accessibilityState={{ disabled, selected: cardSelected, expanded, checked }}
+              accessibilityState={contentAccessibilityState}
             >
               {contentChildren}
             </TouchableOpacity>
@@ -246,7 +247,7 @@ export function ListCard({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled, selected: cardSelected, expanded, checked }}
+      accessibilityState={contentAccessibilityState}
     >
       {children}
     </TouchableOpacity>
@@ -466,6 +467,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: FontSize.base,
     fontWeight: '600',
+    flexShrink: 1,
   },
   subtitle: {
     fontSize: FontSize.sm,
