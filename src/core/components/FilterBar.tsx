@@ -15,7 +15,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   TouchableOpacity,
   View,
   type TextInputProps,
@@ -31,6 +30,7 @@ import { FilterQuickControl } from './FilterQuickControl';
 import { FormField } from './FormField';
 import { FullScreenModal } from './FullScreenModal';
 import { SelectableChip } from './SelectableChip';
+import { SwitchControl } from './SwitchControl';
 
 const FILTER_ROW_TOUCH_TARGET =
   Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
@@ -453,8 +453,8 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
 
   // 保存筛选值（自动排除 nonPersistKeys 中的字段）
   const persistValues = useCallback(
-    async (vals: Record<string, string | undefined>) => {
-      if (!storageKey || !saveEnabled) return;
+    async (vals: Record<string, string | undefined>, force = false) => {
+      if (!storageKey || (!saveEnabled && !force)) return;
       const cleaned: Record<string, string> = {};
       for (const [k, v] of Object.entries(vals)) {
         if (v && !nonPersistKeys.has(k)) cleaned[k] = v;
@@ -552,7 +552,7 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
           if (!enabled) {
             await AsyncStorage.removeItem(STORAGE_PREFIX + storageKey);
           } else {
-            await persistValues(values);
+            await persistValues(values, true);
           }
         } catch (error) {
           reportStorageError(error);
@@ -731,25 +731,43 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
         onClose={() => setAdvancedVisible(false)}
         title="高级筛选"
         footer={(
-          <View style={styles.advFooter}>
-            <ActionButton
-              variant="outlined"
-              style={styles.advFooterButton}
-              onPress={handleAdvancedReset}
-              accessibilityLabel="重置高级筛选"
-            >
-              重置
-            </ActionButton>
-            <ActionButton
-              variant={advancedDateRangeInvalid ? 'secondary' : 'primary'}
-              style={styles.advFooterButton}
-              onPress={handleAdvancedApply}
-              disabled={advancedDateRangeInvalid}
-              accessibilityLabel="应用高级筛选"
-              accessibilityHint={advancedDateRangeInvalid ? '请检查日期范围的开始与结束日期' : undefined}
-            >
-              应用
-            </ActionButton>
+          <View style={styles.advFooterContent}>
+            {storageKey && (
+              <View style={[styles.saveFooterRow, { borderBottomColor: colors.border }]}>
+                <View style={styles.saveCopy}>
+                  <Text style={[styles.saveLabel, { color: colors.text }]}>记住筛选条件</Text>
+                  <Text style={[styles.saveHint, { color: colors.textSecondary }]}>
+                    下次进入页面自动应用
+                  </Text>
+                </View>
+                <SwitchControl
+                  value={saveEnabled}
+                  onValueChange={handleSaveToggle}
+                  accessibilityLabel="记住筛选条件"
+                  accessibilityHint="开启后，下次进入页面自动应用已保存的筛选条件"
+                />
+              </View>
+            )}
+            <View style={styles.advFooter}>
+              <ActionButton
+                variant="outlined"
+                style={styles.advFooterButton}
+                onPress={handleAdvancedReset}
+                accessibilityLabel="重置高级筛选"
+              >
+                重置
+              </ActionButton>
+              <ActionButton
+                variant={advancedDateRangeInvalid ? 'secondary' : 'primary'}
+                style={styles.advFooterButton}
+                onPress={handleAdvancedApply}
+                disabled={advancedDateRangeInvalid}
+                accessibilityLabel="应用高级筛选"
+                accessibilityHint={advancedDateRangeInvalid ? '请检查日期范围的开始与结束日期' : undefined}
+              >
+                应用
+              </ActionButton>
+            </View>
           </View>
         )}
       >
@@ -854,24 +872,6 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
           setValue: (key, value) =>
             setLocalAdvanced((current) => ({ ...current, [key]: value })),
         })}
-
-        {/* 记住筛选开关 */}
-        {storageKey && (
-          <View style={[styles.saveRow, { borderTopColor: colors.border }]}>
-            <View>
-              <Text style={[styles.saveLabel, { color: colors.text }]}>记住筛选条件</Text>
-              <Text style={[styles.saveHint, { color: colors.textSecondary }]}>
-                下次进入页面自动应用
-              </Text>
-            </View>
-            <Switch
-              value={saveEnabled}
-              onValueChange={handleSaveToggle}
-              trackColor={{ false: colors.border, true: `${colors.primary}80` }}
-              thumbColor={saveEnabled ? colors.primary : colors.border}
-            />
-          </View>
-        )}
       </FullScreenModal>
     </>
   );
@@ -943,6 +943,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
   },
+  advFooterContent: {
+    width: '100%',
+    gap: Spacing.sm,
+  },
   advFooterButton: {
     flex: 1,
   },
@@ -984,13 +988,18 @@ const styles = StyleSheet.create({
   },
 
   // --- 记住筛选 ---
-  saveRow: {
+  saveFooterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: Spacing.lg,
-    paddingTop: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    minHeight: MIN_TOUCH_TARGET_ANDROID,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  saveCopy: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: Spacing.sm,
   },
   saveLabel: {
     fontSize: FontSize.base,
