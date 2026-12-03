@@ -22,7 +22,7 @@
 |---|---|---|
 | 用户可见文字 | `AppText` | 绕过共享字体缩放和文字 token，直接使用 React Native `Text` |
 | 列表页面 | 一个结果集使用一个 `ListScreenContainer` 作为结构根；搜索、状态/筛选工具放进紧邻结果的 `toolbar`，按职责组合 `SearchBar`、`FilterBar`、`StatusTabs`，记录内容复用 `ListCard`；仅在存在可用批量动作时提供选择入口，并在多选态组合 `ListBulkActionBar` 与 `ListCard.selection`；对应业务组件声明 `@sunxu-use` | 为“只有 Tab”“Tab + 树”“Tab + 树 + 视图”等排列分别造页面/组件；把同一条件重复放进 Tab、筛选器和已保存视图；把列表批量动作塞进详情页头或全屏固定底栏 |
-| 标准表单页 | `FormScreenContainer` 或 `FormPage`；字段使用 `FormField` 或对应的专用字段组件，并在字段容器上声明 `@sunxu-use form-field`；相关字段用 `FormSection` 分组 | 自绘通用字段、重复实现键盘感知滚动和页面骨架 |
+| 标准表单页 | `FormScreenContainer` 或 `FormPage`；字段使用 `FormField` 或对应的专用字段组件，相关字段用 `FormSection` 分组。结构可复用时用 `FormSchemaView` 组合标准字段；字段容器声明 `@sunxu-use form-field` | 自绘通用字段、重复实现键盘感知滚动和页面骨架 |
 | 详情页 | `DetailScreenContainer`；记录结果可复用 `DetailCard`、`ListCard` 等匹配语义的组件 | 重做通用页头、安全区和固定操作区 |
 | 短时提示或轻量确认 | `CenteredModal` 使用 Sunxu 唯一 `ModalHeader`：左侧标题、右侧关闭“×”；流程操作放在固定 `footer` | 业务自绘居中遮罩/弹窗，或把流程按钮放进可滚动 children 或标题区域 |
 | 临时选择或编辑弹层 | `BottomSheet` 或 `FullScreenModal` 使用 Sunxu 唯一 `ModalHeader`：左侧标题、右侧关闭“×”；流程操作放在固定 `footer` | 业务自行绘制返回/关闭页头，或将保存、确定、应用等按钮放进可滚动 children 或标题区域 |
@@ -31,6 +31,10 @@
 | 加载、空结果、错误 | `LoadingView` / `Skeleton`、`EmptyState`、`ErrorView` | 每页单独拼装同义状态视图 |
 
 若一页同时属于多个场景，分别采用相应组件组合；不因页面属于特定业务就改变通用容器和控件职责。
+
+### 表单字段组合
+
+稳定的表单分组与字段顺序可以通过 `FormSchemaView` 复用。标准字段按 `formFieldComponents` 的注册名称声明，跨页面复用的专用组合由宿主集中登记后用 `type: 'custom'` 接入。只在一个场景使用的组合可直接使用 `FormSection` 和公开字段组件。字段值、校验、读写权限、候选项、附件操作和提交归宿主。字段映射、受控示例与 Catalog 入口见 [FormSchemaView 标准字段注册](./component-migration.md#2026-12-04-formschemaview-标准字段注册)。
 
 ### 列表复合结构归一化（跨端业务语义）
 

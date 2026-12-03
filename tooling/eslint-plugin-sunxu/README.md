@@ -17,7 +17,7 @@ Supported `@sunxu-use` features:
 | `filters` | `FilterBar` |
 | `status-tabs` | `StatusTabs` |
 | `list-card` | `ListCard` |
-| `form-field` | `FormField`, `DatePickerField`, `PickerField`, `EntityPickerField`, `MultiEntityPickerField`, `TreePickerField`, `ChipSelectField`, `CheckboxField`, `QuickNumInput`, or `ScanInput` |
+| `form-field` | `FormSchemaView`, `FormField`, `FormSwitch`, `AttachmentField`, `DatePickerField`, `PickerField`, `EntityPickerField`, `MultiEntityPickerField`, `TreePickerField`, `ChipSelectField`, `CheckboxField`, `QuickNumInput`, or `ScanInput` |
 | `text-action` | `ActionButton` |
 | `icon-action` | `IconActionButton` |
 

@@ -12,7 +12,10 @@ const USE_CONTRACTS = Object.freeze({
   'status-tabs': ['StatusTabs'],
   'list-card': ['ListCard'],
   'form-field': [
+    'FormSchemaView',
     'FormField',
+    'FormSwitch',
+    'AttachmentField',
     'DatePickerField',
     'PickerField',
     'EntityPickerField',

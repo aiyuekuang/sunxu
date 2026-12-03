@@ -38,6 +38,7 @@ export * from './components/FilterQuickControl';
 export * from './components/FormField';
 export * from './components/FormLabel';
 export * from './components/FormPage';
+export * from './components/FormSchema';
 export * from './components/FullScreenModal';
 export * from './components/ImagePreviewModal';
 export * from './components/IconActionButton';

@@ -29,6 +29,7 @@ import {
   FullScreenModal,
   FormField,
   FormPage,
+  FormSchemaView,
   InfoRow,
   InlineLoading,
   IconActionButton,
@@ -61,6 +62,7 @@ import {
   type EntityFilterValue,
   type EntityPickerFetchFn,
   type FilterRendererContext,
+  type FormSchemaSection,
   type InfoRowProps,
   type AttachmentFieldItem,
   type BottomTabItem,
@@ -75,10 +77,9 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { VisualExamples } from './VisualExamples';
-import { FormSchemaView, type FormSchemaSection } from './FormSchema';
 import { SunxuQueryProvider } from 'sunxu/query';
 import { TabQueryCacheExample } from './TabQueryCacheExample';
 import { queryClient } from './queryClient';
@@ -1265,6 +1266,314 @@ function ComponentExamples({
   );
 }
 
+const customerInterestOptions = [
+  { value: 'ordering', label: '线上订购' },
+  { value: 'inventory', label: '库存查询' },
+  { value: 'delivery', label: '交付跟踪' },
+];
+
+const fetchCustomerCategories = async (): Promise<TreePickerNode[]> => [
+  {
+    id: 'customer-business',
+    name: '企业客户',
+    children: [
+      { id: 'customer-manufacturing', name: '制造企业' },
+      { id: 'customer-services', name: '服务企业' },
+    ],
+  },
+  { id: 'customer-individual', name: '个人客户' },
+];
+
+const fetchParentCompanies: EntityPickerFetchFn<DemoEntity> = (params) =>
+  fetchDemoEntities({ ...params, categoryId: 'customer' });
+
+const fetchPartnerCompanies: EntityPickerFetchFn<DemoEntity> = (params) =>
+  fetchDemoEntities({ ...params, categoryId: 'partner' });
+
+type CustomerFormEntities = {
+  parentCompany: DemoEntity;
+  partnerCompanies: DemoEntity;
+};
+
+type CustomerFormValues = {
+  name: string;
+  contact: string;
+  phone: string;
+  notes: string;
+  monthlyDemand: string;
+  followUpDate?: string;
+  ownerId?: string;
+  interests: string[];
+  category: { id: string; name: string } | null;
+  contactAllowed: boolean;
+  reminder: boolean;
+  parentCompany: DemoEntity | null;
+  partnerCompanies: DemoEntity[];
+  attachments: AttachmentFieldItem[];
+};
+
+function CatalogCustomerForm({ onNavigate }: { onNavigate: (screen: ScreenKey) => void }) {
+  const [values, setValues] = useState<CustomerFormValues>({
+    name: '',
+    contact: '',
+    phone: '',
+    notes: '',
+    monthlyDemand: '20',
+    interests: [],
+    category: null,
+    contactAllowed: false,
+    reminder: false,
+    parentCompany: null,
+    partnerCompanies: [],
+    attachments: [],
+  });
+  const nextAttachmentId = useRef(1);
+
+  function updateField<Key extends keyof CustomerFormValues>(key: Key, value: CustomerFormValues[Key]) {
+    setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function addAttachment() {
+    const sequence = nextAttachmentId.current++;
+    const item: AttachmentFieldItem = {
+      id: `form-file-${sequence}`,
+      name: `客户资料 ${sequence}.pdf`,
+      kind: 'document',
+      status: 'ready',
+      description: 'PDF · 240 KB',
+    };
+    setValues((current) => ({ ...current, attachments: [...current.attachments, item] }));
+  }
+
+  const customerFormSchema = [
+    {
+      id: 'customer',
+      title: '客户信息',
+      testID: 'catalog-form-customer',
+      items: [
+        {
+          id: 'customer-name',
+          type: 'text',
+          props: {
+            testID: 'catalog-form-customer-name',
+            label: '客户名称',
+            placeholder: '请输入客户名称',
+            required: true,
+            value: values.name,
+            onChangeText: (value) => updateField('name', value),
+          },
+        },
+        {
+          id: 'inspection-values',
+          type: 'custom',
+          component: 'inspectionValues',
+          props: { passingValue: '12.4', failingValue: '18.2' },
+        },
+        {
+          id: 'contact',
+          type: 'text',
+          props: {
+            testID: 'catalog-form-contact',
+            label: '联系人',
+            placeholder: '请输入联系人',
+            error: values.contact.trim() ? undefined : '请填写联系人',
+            inputWrapperStyle: styles.inputWrapperExample,
+            value: values.contact,
+            onChangeText: (value) => updateField('contact', value),
+          },
+        },
+        {
+          id: 'phone',
+          type: 'text',
+          props: {
+            testID: 'catalog-form-phone',
+            label: '联系电话',
+            placeholder: '请输入联系电话',
+            keyboardType: 'phone-pad',
+            value: values.phone,
+            onChangeText: (value) => updateField('phone', value),
+          },
+        },
+        {
+          id: 'notes',
+          type: 'text',
+          props: {
+            testID: 'catalog-form-notes',
+            label: '备注',
+            placeholder: '补充客户信息',
+            multiline: true,
+            numberOfLines: 3,
+            value: values.notes,
+            onChangeText: (value) => updateField('notes', value),
+          },
+        },
+      ],
+    },
+    {
+      id: 'profile',
+      title: '客户资料',
+      items: [
+        {
+          id: 'monthlyDemand',
+          type: 'number',
+          props: {
+            label: '预计月需求',
+            value: values.monthlyDemand,
+            onChangeText: (value) => updateField('monthlyDemand', value),
+            unit: '件',
+            step: 10,
+            integerOnly: true,
+          },
+        },
+        {
+          id: 'ownerId',
+          type: 'select',
+          props: {
+            label: '负责人',
+            value: values.ownerId,
+            options: pickerOptions,
+            onChange: (value) => updateField('ownerId', value),
+            clearable: true,
+          },
+        },
+        {
+          id: 'interests',
+          type: 'multiSelect',
+          props: {
+            label: '关注方向',
+            value: values.interests,
+            options: customerInterestOptions,
+            onChange: (value) => updateField('interests', value),
+          },
+        },
+        {
+          id: 'category',
+          type: 'tree',
+          props: {
+            label: '资料分类',
+            value: values.category?.id,
+            displayValue: values.category?.name,
+            fetchFn: fetchCustomerCategories,
+            onSelect: (id, name) => updateField('category', { id, name }),
+            onClear: () => updateField('category', null),
+          },
+        },
+      ],
+    },
+    {
+      id: 'follow-up',
+      title: '跟进设置',
+      items: [
+        {
+          id: 'followUpDate',
+          type: 'date',
+          props: {
+            label: '下次跟进日期',
+            value: values.followUpDate,
+            onChange: (value) => updateField('followUpDate', value),
+          },
+        },
+        {
+          id: 'contactAllowed',
+          type: 'checkbox',
+          props: {
+            label: '允许电话联系',
+            value: values.contactAllowed,
+            onValueChange: (value) => updateField('contactAllowed', value),
+          },
+        },
+        {
+          id: 'reminder',
+          type: 'switch',
+          props: {
+            label: '开启跟进提醒',
+            value: values.reminder,
+            onValueChange: (value) => updateField('reminder', value),
+          },
+        },
+      ],
+    },
+    {
+      id: 'relationships',
+      title: '关联信息与附件',
+      items: [
+        {
+          id: 'parentCompany',
+          type: 'entity',
+          props: {
+            label: '所属集团',
+            value: values.parentCompany,
+            onChange: (value) => updateField('parentCompany', value),
+            fetchFn: fetchParentCompanies,
+            keyExtractor: (item) => item.id,
+            labelExtractor: (item) => item.name,
+            sublabelExtractor: (item) => item.detail,
+          },
+        },
+        {
+          id: 'partnerCompanies',
+          type: 'multiEntity',
+          props: {
+            label: '合作方',
+            values: values.partnerCompanies,
+            onChange: (value) => updateField('partnerCompanies', value),
+            fetchFn: fetchPartnerCompanies,
+            keyExtractor: (item) => item.id,
+            labelExtractor: (item) => item.name,
+            sublabelExtractor: (item) => item.detail,
+          },
+        },
+        {
+          id: 'attachments',
+          type: 'attachment',
+          props: {
+            label: '客户附件',
+            items: values.attachments,
+            maxCount: 3,
+            onAdd: addAttachment,
+            onRemove: (item) =>
+              setValues((current) => ({
+                ...current,
+                attachments: current.attachments.filter((candidate) => candidate.id !== item.id),
+              })),
+          },
+        },
+      ],
+    },
+    {
+      id: 'system',
+      title: '系统填写',
+      testID: 'catalog-form-readonly',
+      items: [
+        {
+          id: 'customer-code',
+          type: 'text',
+          props: {
+            testID: 'catalog-form-customer-code',
+            label: '客户编号',
+            value: 'CUS-2026-0184',
+            editable: false,
+          },
+        },
+      ],
+    },
+  ] satisfies readonly FormSchemaSection<typeof customerFormComponents, CustomerFormEntities>[];
+
+  return (
+    <FormPage
+      title="新建客户"
+      onBack={() => onNavigate('list')}
+      onSubmit={() => onNavigate('detail')}
+      footer={<ExampleTabs current="form" onChange={onNavigate} />}
+    >
+      <FormSchemaView<typeof customerFormComponents, CustomerFormEntities>
+        sections={customerFormSchema}
+        components={customerFormComponents}
+      />
+    </FormPage>
+  );
+}
+
 function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: () => void }) {
   const [screen, setScreen] = useState<ScreenKey>('list');
   const [customerStatus, setCustomerStatus] = useState<CustomerStatus>('all');
@@ -1275,91 +1584,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
   const [headerHistoryVisible, setHeaderHistoryVisible] = useState(false);
 
   if (screen === 'form') {
-    const customerFormSchema = [
-      {
-        id: 'customer',
-        title: '客户信息',
-        testID: 'catalog-form-customer',
-        items: [
-          {
-            id: 'customer-name',
-            type: 'field',
-            props: {
-              testID: 'catalog-form-customer-name',
-              label: '客户名称',
-              placeholder: '请输入客户名称',
-              required: true,
-            },
-          },
-          {
-            id: 'inspection-values',
-            type: 'custom',
-            component: 'inspectionValues',
-            props: { passingValue: '12.4', failingValue: '18.2' },
-          },
-          {
-            id: 'contact',
-            type: 'field',
-            props: {
-              testID: 'catalog-form-contact',
-              label: '联系人',
-              placeholder: '请输入联系人',
-              error: '请填写联系人',
-              inputWrapperStyle: styles.inputWrapperExample,
-            },
-          },
-          {
-            id: 'phone',
-            type: 'field',
-            props: {
-              testID: 'catalog-form-phone',
-              label: '联系电话',
-              placeholder: '请输入联系电话',
-              keyboardType: 'phone-pad',
-            },
-          },
-          {
-            id: 'notes',
-            type: 'field',
-            props: {
-              testID: 'catalog-form-notes',
-              label: '备注',
-              placeholder: '补充客户信息',
-              multiline: true,
-              numberOfLines: 3,
-            },
-          },
-        ],
-      },
-      {
-        id: 'system',
-        title: '系统填写',
-        testID: 'catalog-form-readonly',
-        items: [
-          {
-            id: 'customer-code',
-            type: 'field',
-            props: {
-              testID: 'catalog-form-customer-code',
-              label: '客户编号',
-              value: 'CUS-2026-0184',
-              editable: false,
-            },
-          },
-        ],
-      },
-    ] satisfies readonly FormSchemaSection<typeof customerFormComponents>[];
-
-    return (
-      <FormPage
-        title="新建客户"
-        onBack={() => setScreen('list')}
-        onSubmit={() => setScreen('detail')}
-        footer={<ExampleTabs current={screen} onChange={setScreen} />}
-      >
-        <FormSchemaView sections={customerFormSchema} components={customerFormComponents} />
-      </FormPage>
-    );
+    return <CatalogCustomerForm onNavigate={setScreen} />;
   }
 
   if (screen === 'detail') {

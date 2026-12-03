@@ -572,8 +572,7 @@ Tel App 已改用以上契约，并将列表/表单/工作台容器、错误边�
 ## 2026-12-03 Catalog 类型化 UI 配置试点
 
 - Catalog 增加本地 `FormSchemaView` 示例，用类型化配置描述 `FormSection` 分组和基础 `FormField` 顺序；复杂字段以组件 key 和类型化 props 声明，由宿主提供的组件注册表解析。只读详情的简单字段使用 `InfoRow` 描述符数组。
-- 该试点仅位于 `examples/catalog`，不属于 Sunxu 公共 API。字段值、校验、显隐、权限、请求、路由和提交行为继续由宿主维护；当前配置在 TypeScript 中静态定义，不从服务端加载，也不执行表达式。
-- 目的在于验证可共享的 UI 结构子集。当前不引入通用表单引擎、整页 schema 或业务自定义字段 schema；只有多个真实宿主使用同一字段契约后，才考虑提升到 `src/core`。
+- 提升前，试点实现位于 `examples/catalog`。公共入口和现行字段契约见 [FormSchemaView 标准字段注册](#2026-12-04-formschemaview-标准字段注册)。
 - 结构复用 Catalog 现有 `FormSection`、`FormField`、`DetailCard` 和 `InfoRow`，不改变既有表单/详情可见内容、交互或样式。运行态渲染未重新核验时标记为 `UNVERIFIED`。
 
 ## 2026-12-04 FilterBar 注册式自定义筛选
@@ -614,3 +613,49 @@ export function SourceFilters() {
 ```
 
 Catalog 的 `FilterBar` 示例覆盖快捷与高级注册项。设备渲染和交互验收为 `UNVERIFIED`。
+
+## 2026-12-04 FormSchemaView 标准字段注册
+
+`sunxu` 和 `sunxu/core` 导出 `FormSchemaView`、`FormSchemaSection` 和标准字段表 `formFieldComponents`。视图接受 `sections` 与可选 `components`，按分组和项的声明顺序渲染 `FormSection` 及其内容。标准字段使用 `{ id, type, props }`，其中 `type` 决定允许的字段 props。给每个分组和同组字段使用稳定的 `id`，以保留编辑中的控件状态和焦点。
+
+| `type` | 使用的组件 | 值与行为 |
+| --- | --- | --- |
+| `text` | `FormField` | 文本受控值和 `onChangeText`。备注可用 `multiline`。 |
+| `number` | `QuickNumInput` | 编辑值为字符串。由宿主在校验或提交时解析数值。 |
+| `date` | `DatePickerField` | 按 `mode` 选择日期、日期时间或时间，沿用组件的字符串值契约。 |
+| `select` | `PickerField` | 单选，`value` 绑定选项键。 |
+| `multiSelect` | `ChipSelectField` | 多选，`value` 和 `onChange` 使用选项键数组，schema 自动传入 `multiple`。 |
+| `checkbox` | `CheckboxField` | 独立复选，使用布尔 `value` 和 `onValueChange`。 |
+| `switch` | `FormSwitch` | 开关，使用布尔 `value` 和 `onValueChange`。 |
+| `tree` | `TreePickerField` | 绑定节点 ID 和显示值，由宿主提供树查询、选择和清除逻辑。 |
+| `entity` | `EntityPickerField` | 单选实体，由宿主提供候选查询和实体标识、显示文案。 |
+| `multiEntity` | `MultiEntityPickerField` | 多选实体，绑定受控实体数组及其变更事件。 |
+| `attachment` | `AttachmentField` | 接收受控附件列表和新增、打开、移除、重试等回调。 |
+
+实体字段使用 `FormSchemaSection<Components, Entities>` 的第二个类型参数按字段 `id` 指定实体项类型。例如，`type ContactEntities = { owner: Employee; reviewers: Employee }` 同时约束 `owner` 单选和 `reviewers` 多选的值、查询、标识提取和变更回调。可在视图上显式指定同一类型，写作 `<FormSchemaView<{}, ContactEntities> sections={sections} />`。
+
+宿主将字段值、变更回调、错误和禁用状态通过字段 props 绑定到自己的表单状态。条件显隐可由宿主决定是否将字段加入 `sections`。校验、候选项、授权、文件选择与上传、提交和路由由宿主负责。需要专用交互时传入 `components` 注册表，用 `{ id, type: 'custom', component: key, props }` 引用已有组件。`FormSchemaSection<typeof components>` 按注册键检查对应的 props。未注册的组件键会报告带字段 ID 的配置错误。
+
+```tsx
+import { useState } from 'react';
+import { FormSchemaView, type FormSchemaSection } from 'sunxu';
+
+export function ContactFields() {
+  const [name, setName] = useState('');
+  const [isPrimary, setIsPrimary] = useState(false);
+  const sections = [
+    {
+      id: 'contact',
+      title: '联系人',
+      items: [
+        { id: 'name', type: 'text', props: { label: '姓名', value: name, onChangeText: setName } },
+        { id: 'primary', type: 'checkbox', props: { label: '主要联系人', value: isPrimary, onValueChange: setIsPrimary } },
+      ],
+    },
+  ] satisfies readonly FormSchemaSection[];
+
+  return <FormSchemaView sections={sections} />;
+}
+```
+
+Catalog 的「表单」页提供使用模拟数据的可编辑示例，包含标准注册项和宿主注册的复杂字段。实际设备渲染、交互和无障碍状态为 `UNVERIFIED`。
