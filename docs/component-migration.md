@@ -571,7 +571,7 @@ Tel App 已改用以上契约，并将列表/表单/工作台容器、错误边�
 
 ## 2026-12-03 Catalog 类型化 UI 配置试点
 
-- Catalog 增加本地 `FormSchemaView` 示例，用类型化配置描述 `FormSection` 分组和基础 `FormField` 顺序；`slot` 项保留紧凑字段行等复杂 JSX 组合。只读详情的简单字段使用 `InfoRow` 描述符数组。
-- 该试点仅位于 `examples/catalog`，不属于 Sunxu 公共 API。字段值、校验、显隐、权限、请求、路由和提交行为继续由宿主维护；配置不从服务端加载，也不执行表达式。
+- Catalog 增加本地 `FormSchemaView` 示例，用类型化配置描述 `FormSection` 分组和基础 `FormField` 顺序；复杂字段以组件 key 和类型化 props 声明，由宿主提供的组件注册表解析。只读详情的简单字段使用 `InfoRow` 描述符数组。
+- 该试点仅位于 `examples/catalog`，不属于 Sunxu 公共 API。字段值、校验、显隐、权限、请求、路由和提交行为继续由宿主维护；当前配置在 TypeScript 中静态定义，不从服务端加载，也不执行表达式。
 - 目的在于验证可共享的 UI 结构子集。当前不引入通用表单引擎、整页 schema 或业务自定义字段 schema；只有多个真实宿主使用同一字段契约后，才考虑提升到 `src/core`。
 - 结构复用 Catalog 现有 `FormSection`、`FormField`、`DetailCard` 和 `InfoRow`，不改变既有表单/详情可见内容、交互或样式。运行态渲染未重新核验时标记为 `UNVERIFIED`。

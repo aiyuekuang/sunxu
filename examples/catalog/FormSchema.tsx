@@ -1,30 +1,44 @@
-import React, { type ReactNode } from 'react';
+import React, { type ComponentProps } from 'react';
 import { FormField, FormSection, type FormFieldProps } from 'sunxu';
 
-export type FormSchemaItem =
+export type FormSchemaComponents = Readonly<Record<string, React.ComponentType<any>>>;
+
+export type FormSchemaCustomItem<Components extends FormSchemaComponents> = {
+  [Name in keyof Components & string]: {
+    id: string;
+    type: 'custom';
+    component: Name;
+    props: ComponentProps<Components[Name]>;
+  };
+}[keyof Components & string];
+
+export type FormSchemaItem<Components extends FormSchemaComponents> =
   | {
       id: string;
       type: 'field';
       props: Omit<FormFieldProps, 'children'>;
     }
-  | {
-      id: string;
-      type: 'slot';
-      content: ReactNode;
-    };
+  | FormSchemaCustomItem<Components>;
 
-export interface FormSchemaSection {
+export interface FormSchemaSection<Components extends FormSchemaComponents> {
   id: string;
   title?: string;
   testID?: string;
-  items: readonly FormSchemaItem[];
+  items: readonly FormSchemaItem<Components>[];
 }
 
 /**
  * Catalog-only example of a typed UI schema. Values, validation, permissions,
- * and submission remain owned by the host; complex controls use an explicit slot.
+ * and submission remain owned by the host; complex controls resolve through a
+ * host-provided, typed component registry.
  */
-export function FormSchemaView({ sections }: { sections: readonly FormSchemaSection[] }) {
+export function FormSchemaView<Components extends FormSchemaComponents>({
+  sections,
+  components,
+}: {
+  sections: readonly FormSchemaSection<Components>[];
+  components: Components;
+}) {
   return (
     <>
       {sections.map((section) => (
@@ -33,7 +47,7 @@ export function FormSchemaView({ sections }: { sections: readonly FormSchemaSect
             item.type === 'field' ? (
               <FormField key={item.id} {...item.props} />
             ) : (
-              <React.Fragment key={item.id}>{item.content}</React.Fragment>
+              React.createElement(components[item.component], { key: item.id, ...item.props })
             ),
           )}
         </FormSection>

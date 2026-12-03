@@ -119,6 +119,39 @@ function CatalogErrorExample({ failed }: { failed: boolean }) {
   return <AppText>页面内容正常；点击上方按钮查看共享错误兜底。</AppText>;
 }
 
+function CatalogInspectionValuesRow({
+  passingValue,
+  failingValue,
+}: {
+  passingValue: string;
+  failingValue: string;
+}) {
+  return (
+    <View style={styles.compactFieldRow}>
+      <FormField
+        label="检验值 · 合格"
+        value={passingValue}
+        size="compact"
+        validationState="success"
+        keyboardType="numeric"
+        containerStyle={styles.compactField}
+      />
+      <FormField
+        label="检验值 · 不合格"
+        value={failingValue}
+        size="compact"
+        validationState="error"
+        keyboardType="numeric"
+        containerStyle={styles.compactField}
+      />
+    </View>
+  );
+}
+
+const customerFormComponents = {
+  inspectionValues: CatalogInspectionValuesRow,
+};
+
 const componentTabs: TabItem<ComponentStatus>[] = [
   { key: 'all', label: '全部', count: 24, accessibilityHint: '显示所有客户跟进记录' },
   { key: 'waiting', label: '待跟进', count: 6 },
@@ -1208,27 +1241,9 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
           },
           {
             id: 'inspection-values',
-            type: 'slot',
-            content: (
-              <View style={styles.compactFieldRow}>
-                <FormField
-                  label="检验值 · 合格"
-                  value="12.4"
-                  size="compact"
-                  validationState="success"
-                  keyboardType="numeric"
-                  containerStyle={styles.compactField}
-                />
-                <FormField
-                  label="检验值 · 不合格"
-                  value="18.2"
-                  size="compact"
-                  validationState="error"
-                  keyboardType="numeric"
-                  containerStyle={styles.compactField}
-                />
-              </View>
-            ),
+            type: 'custom',
+            component: 'inspectionValues',
+            props: { passingValue: '12.4', failingValue: '18.2' },
           },
           {
             id: 'contact',
@@ -1281,7 +1296,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
           },
         ],
       },
-    ] satisfies readonly FormSchemaSection[];
+    ] satisfies readonly FormSchemaSection<typeof customerFormComponents>[];
 
     return (
       <FormPage
@@ -1290,7 +1305,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
         onSubmit={() => setScreen('detail')}
         footer={<ExampleTabs current={screen} onChange={setScreen} />}
       >
-        <FormSchemaView sections={customerFormSchema} />
+        <FormSchemaView sections={customerFormSchema} components={customerFormComponents} />
       </FormPage>
     );
   }
