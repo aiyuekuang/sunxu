@@ -3,12 +3,15 @@ import type React from 'react';
 import {
   type AccessibilityRole,
   type GestureResponderEvent,
+  Platform,
+  Pressable,
   type StyleProp,
   StyleSheet,
   TouchableOpacity,
   View,
   type ViewStyle,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { FontSize, Radius, Shadow, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { ActionButton, type ActionButtonIconName } from './ActionButton';
@@ -31,10 +34,21 @@ export interface ListCardProps {
   accessibilityRole?: AccessibilityRole;
   /** Checked state for checkbox-style record selection. */
   checked?: boolean;
+  /** Independent checkbox for list-level selection. The card body remains the detail action. */
+  selection?: ListCardSelectionProps;
   /** Prevents the card action and announces the disabled state. */
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
+}
+
+export interface ListCardSelectionProps {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  accessibilityLabel: string;
+  accessibilityHint?: string;
+  disabled?: boolean;
+  testID?: string;
 }
 
 export type ListCardActionTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
@@ -100,11 +114,13 @@ export function ListCard({
   selected = false,
   accessibilityRole = 'button',
   checked,
+  selection,
   disabled = false,
   style,
   children,
 }: ListCardProps) {
   const { colors } = useTheme();
+  const cardSelected = selected || Boolean(selection?.checked);
 
   const cardChildren = flattenFragments(children);
   const actionSections = cardChildren.filter(
@@ -118,12 +134,69 @@ export function ListCard({
   const cardStyle = [
     styles.card,
     {
-      backgroundColor: selected ? colors.primarySurface : colors.surface,
-      borderColor: selected ? colors.primary : colors.borderLight,
+      backgroundColor: cardSelected ? colors.primarySurface : colors.surface,
+      borderColor: cardSelected ? colors.primary : colors.borderLight,
       opacity: disabled && !hasActionSections ? 0.5 : 1,
     },
     style,
   ];
+
+  if (selection) {
+    const selectionDisabled = disabled || Boolean(selection.disabled);
+    return (
+      <View style={[cardStyle, styles.selectionCard]}>
+        <Pressable
+          testID={selection.testID}
+          accessibilityRole="checkbox"
+          accessibilityLabel={selection.accessibilityLabel}
+          accessibilityHint={selection.accessibilityHint}
+          accessibilityState={{ checked: selection.checked, disabled: selectionDisabled }}
+          aria-checked={selection.checked}
+          aria-disabled={selectionDisabled}
+          disabled={selectionDisabled}
+          onPress={(event) => {
+            event.stopPropagation();
+            selection.onCheckedChange(!selection.checked);
+          }}
+          style={({ pressed }) => [
+            styles.selectionControl,
+            { opacity: selectionDisabled ? 0.45 : pressed ? 0.72 : 1 },
+          ]}
+        >
+          <MaterialCommunityIcons
+            name={selection.checked ? 'checkbox-marked' : 'checkbox-blank-outline'}
+            size={22}
+            color={selection.checked ? colors.primary : colors.textTertiary}
+            accessible={false}
+          />
+        </Pressable>
+        <View style={styles.selectionBody}>
+          {contentChildren.length > 0 ? (
+            onPress || onLongPress ? (
+              <TouchableOpacity
+                style={[styles.cardContent, styles.selectionContent, { opacity: disabled ? 0.5 : 1 }]}
+                onPress={onPress}
+                onLongPress={onLongPress}
+                disabled={disabled}
+                activeOpacity={0.75}
+                accessibilityRole={accessibilityRole}
+                accessibilityLabel={accessibilityLabel}
+                accessibilityHint={accessibilityHint}
+                accessibilityState={{ disabled, selected: cardSelected, expanded, checked }}
+              >
+                {contentChildren}
+              </TouchableOpacity>
+            ) : (
+              <View style={[styles.cardContent, { opacity: disabled ? 0.5 : 1 }]}>
+                {contentChildren}
+              </View>
+            )
+          ) : null}
+          {actionSections}
+        </View>
+      </View>
+    );
+  }
 
   // Keep detail navigation separate from the action row. This avoids nested
   // interactive elements when a card has independently tappable actions.
@@ -141,7 +214,7 @@ export function ListCard({
               accessibilityRole={accessibilityRole}
               accessibilityLabel={accessibilityLabel}
               accessibilityHint={accessibilityHint}
-              accessibilityState={{ disabled, selected, expanded, checked }}
+              accessibilityState={{ disabled, selected: cardSelected, expanded, checked }}
             >
               {contentChildren}
             </TouchableOpacity>
@@ -173,7 +246,7 @@ export function ListCard({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled, selected, expanded, checked }}
+      accessibilityState={{ disabled, selected: cardSelected, expanded, checked }}
     >
       {children}
     </TouchableOpacity>
@@ -364,6 +437,26 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     gap: Spacing.xs,
+  },
+  selectionCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.xs,
+  },
+  selectionControl: {
+    width: Platform.OS === 'android' ? 48 : 44,
+    minHeight: Platform.OS === 'android' ? 48 : 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  selectionBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.xs,
+  },
+  selectionContent: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',

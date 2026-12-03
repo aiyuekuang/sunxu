@@ -34,6 +34,7 @@ import {
   Icon,
   InlineHint,
   LoadingView,
+  ListBulkActionBar,
   ListCard,
   ListScreenContainer,
   MetricCard,
@@ -1129,6 +1130,8 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
   const [screen, setScreen] = useState<ScreenKey>('list');
   const [customerStatus, setCustomerStatus] = useState<CustomerStatus>('all');
   const [keyword, setKeyword] = useState('');
+  const [customerSelectionMode, setCustomerSelectionMode] = useState(false);
+  const [selectedCustomerCodes, setSelectedCustomerCodes] = useState<string[]>([]);
   const [detailActionFeedback, setDetailActionFeedback] = useState('');
   const [headerHistoryVisible, setHeaderHistoryVisible] = useState(false);
 
@@ -1289,22 +1292,89 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
       ]}
       toolbar={
         <View style={styles.listToolbar}>
-          <SearchBar value={keyword} onChangeText={setKeyword} placeholder="搜索客户名称或编码" />
+          <View style={styles.listSearchRow}>
+            <View style={styles.listSearchInput}>
+              <SearchBar
+                value={keyword}
+                onChangeText={(value) => {
+                  setKeyword(value);
+                  setSelectedCustomerCodes([]);
+                }}
+                placeholder="搜索客户名称或编码"
+              />
+            </View>
+            {!customerSelectionMode ? (
+              <ActionButton
+                variant="outlined"
+                size="md"
+                accessibilityLabel="进入批量选择模式"
+                onPress={() => {
+                  setSelectedCustomerCodes([]);
+                  setCustomerSelectionMode(true);
+                }}
+              >
+                选择
+              </ActionButton>
+            ) : null}
+          </View>
           <StatusTabs
             tabs={customerTabs}
             activeKey={customerStatus}
-            onChange={setCustomerStatus}
+            onChange={(value) => {
+              setCustomerStatus(value);
+              setSelectedCustomerCodes([]);
+            }}
             variant="underline"
             density="compact"
             countBadge
           />
         </View>
       }
+      selectionToolbar={customerSelectionMode ? (
+        <ListBulkActionBar
+          testID="catalog-customer-bulk-actions"
+          selection={{
+            scope: 'page',
+            selectedCount: selectedCustomerCodes.length,
+            selectableCount: visibleCustomers.length,
+          }}
+          actions={{
+            primary: { id: 'assign', label: '批量分配', icon: 'account-multiple-outline' },
+            overflow: [
+              { id: 'export', label: '导出所选', icon: 'download-outline', tone: 'neutral' },
+              { id: 'archive', label: '归档所选', icon: 'archive-outline', tone: 'danger' },
+            ],
+          }}
+          onTogglePageSelection={(checked) => {
+            setSelectedCustomerCodes(checked ? visibleCustomers.map((customer) => customer.code) : []);
+          }}
+          onExitSelection={() => {
+            setCustomerSelectionMode(false);
+            setSelectedCustomerCodes([]);
+          }}
+          onActionPress={(action) => {
+            setFeedback(`已触发${action.label}：${selectedCustomerCodes.length} 项`);
+          }}
+        />
+      ) : undefined}
       footer={<ExampleTabs current={screen} onChange={setScreen} />}
     >
       <ScrollView contentContainerStyle={styles.customerList} showsVerticalScrollIndicator={false}>
         {visibleCustomers.map((customer) => (
-          <ListCard key={customer.code} onPress={() => setScreen('detail')}>
+          <ListCard
+            key={customer.code}
+            onPress={() => setScreen('detail')}
+            selection={customerSelectionMode ? {
+              checked: selectedCustomerCodes.includes(customer.code),
+              accessibilityLabel: `选择客户 ${customer.name}`,
+              accessibilityHint: '点击勾选此客户；点击卡片内容打开详情',
+              onCheckedChange: (checked) => {
+                setSelectedCustomerCodes((current) => checked
+                  ? current.includes(customer.code) ? current : [...current, customer.code]
+                  : current.filter((code) => code !== customer.code));
+              },
+            } : undefined}
+          >
             <ListCard.Header>
               <ListCard.Code>{customer.code}</ListCard.Code>
               <Badge label={customer.status} variant={customer.status === '合作中' ? 'success' : 'warning'} />
@@ -1345,7 +1415,9 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   listToolbar: { gap: 4 },
-  customerList: { padding: 12, gap: 10 },
+  listSearchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  listSearchInput: { flex: 1, minWidth: 0 },
+  customerList: { paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, gap: 10 },
   exampleTabs: { flexDirection: 'row', justifyContent: 'space-around' },
   exampleTab: { minWidth: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   exampleTabText: { color: '#777', fontWeight: '500' },

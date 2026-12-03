@@ -29,6 +29,8 @@ export function ExampleApp() {
 
 `ListScreenContainer` 将搜索/筛选工具栏放在其控制的结果区紧邻位置；`FormPage` 自动处理键盘滚动，返回行为通过 `onBack` 传入；`DetailScreenContainer` 提供可滚动内容和固定页头/底部操作区；`ScreenContainer` 用于按插槽组合其他页面骨架。
 
+列表存在可用批量动作时，在现有 `toolbar` 放“选择”入口；进入选择模式后用 `selectionToolbar={<ListBulkActionBar ... />}` 把范围、全选、主要动作和退出入口放在结果前。`ListCard.selection` 在卡片侧边提供独立复选控件，卡片内容仍可打开详情。默认选择范围是当前页；只有宿主支持查询级选择时才显示“选择全部筛选结果”。选择 ID、权限、请求、确认和结果处理归宿主。完整的范围、空间和无障碍契约见[组件迁移规范](https://github.com/aiyuekuang/sunxu/blob/main/docs/component-migration.md#listscreencontainer-列表批量选择契约)。
+
 列表复合规则保持一个结果集、一个 `ListScreenContainer` 和一个紧邻结果区的工具栏；按业务配置组合搜索、状态/筛选与结果内容，不按控件排列复制页面。原生端的层级筛选按窄屏交互呈现，保存视图等能力由宿主已有业务提供；当前 Sunxu 不提供通用左侧树或保存视图组件。完整场景映射见[组件使用规范](https://github.com/aiyuekuang/sunxu/blob/main/docs/component-usage-policy.md)。
 
 页面操作应直达用户选择的目标；一次点击不能先切 Tab 或进入中间页，再自动打开目标表单/弹层。多步骤任务应显示为由用户逐步操作的明确流程，详见[页面操作与导航直达规范](https://github.com/aiyuekuang/sunxu/blob/main/docs/component-migration.md#页面操作与导航直达)。

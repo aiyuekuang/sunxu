@@ -20,6 +20,7 @@ export interface MultiSelectBarProps {
   actions: MultiSelectAction[];
 }
 
+/** @deprecated Use ListBulkActionBar for new list-selection flows. Kept with its original props and rendering behavior for compatibility. */
 export function MultiSelectBar({
   selectedCount,
   total,

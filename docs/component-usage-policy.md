@@ -21,7 +21,7 @@
 | 场景 | MUST 使用 | 不得另行实现 |
 |---|---|---|
 | 用户可见文字 | `AppText` | 绕过共享字体缩放和文字 token，直接使用 React Native `Text` |
-| 列表页面 | 一个结果集使用一个 `ListScreenContainer` 作为结构根；搜索、状态/筛选工具放进紧邻结果的 `toolbar`，按职责组合 `SearchBar`、`FilterBar`、`StatusTabs`，记录内容复用 `ListCard`；对应业务组件声明 `@sunxu-use` | 为“只有 Tab”“Tab + 树”“Tab + 树 + 视图”等排列分别造页面/组件；把同一条件重复放进 Tab、筛选器和已保存视图 |
+| 列表页面 | 一个结果集使用一个 `ListScreenContainer` 作为结构根；搜索、状态/筛选工具放进紧邻结果的 `toolbar`，按职责组合 `SearchBar`、`FilterBar`、`StatusTabs`，记录内容复用 `ListCard`；仅在存在可用批量动作时提供选择入口，并在多选态组合 `ListBulkActionBar` 与 `ListCard.selection`；对应业务组件声明 `@sunxu-use` | 为“只有 Tab”“Tab + 树”“Tab + 树 + 视图”等排列分别造页面/组件；把同一条件重复放进 Tab、筛选器和已保存视图；把列表批量动作塞进详情页头或全屏固定底栏 |
 | 标准表单页 | `FormScreenContainer` 或 `FormPage`；字段使用 `FormField` 或对应的专用字段组件，并在字段容器上声明 `@sunxu-use form-field`；相关字段用 `FormSection` 分组 | 自绘通用字段、重复实现键盘感知滚动和页面骨架 |
 | 详情页 | `DetailScreenContainer`；记录结果可复用 `DetailCard`、`ListCard` 等匹配语义的组件 | 重做通用页头、安全区和固定操作区 |
 | 短时提示或轻量确认 | `CenteredModal` 使用 Sunxu 唯一 `ModalHeader`：左侧标题、右侧关闭“×”；流程操作放在固定 `footer` | 业务自绘居中遮罩/弹窗，或把流程按钮放进可滚动 children 或标题区域 |
@@ -34,7 +34,7 @@
 
 ### 列表复合结构归一化（跨端业务语义）
 
-Sunxu 原生端与 Sunxu Web 对同一列表共享业务维度和状态归属，按各自平台控件呈现。一个结果集始终只有一个列表结构根；是否有分类 Tab、独立目录/队列、视图、关键词或快捷/高级筛选，只决定组合哪些职责，不决定另造一种列表容器。原生端由 `ListScreenContainer` 提供页头、紧邻结果区的 `toolbar` 和结果区；数据、权限、导航、筛选值、请求、分页与动作仍由宿主持有。
+Sunxu 原生端与 Sunxu Web 对同一列表共享业务维度和状态归属，按各自平台控件呈现。一个结果集始终只有一个列表结构根；是否有分类 Tab、独立目录/队列、视图、关键词或快捷/高级筛选，只决定组合哪些职责，不决定另造一种列表容器。原生端由 `ListScreenContainer` 提供页头、紧邻结果区的 `toolbar`、可选的 `selectionToolbar` 和结果区；选择入口放进现有搜索/筛选工具栏，多选态的 `ListBulkActionBar` 位于其后、结果之前。选择范围、记录 ID、筛选变化后的重置、权限、请求和动作结果仍由宿主持有，列表批量栏不占用详情页操作栏或全屏固定 footer。
 
 | 业务维度 | 原生端组合规则 | 边界 |
 |---|---|---|

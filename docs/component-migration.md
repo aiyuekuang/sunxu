@@ -24,10 +24,21 @@
 
 ## ListCard 选择状态契约
 
-- **稳定任务**：在候选实体或可选记录列表里选中一个整卡项目。
-- **API**：新增受控 `selected` 与 `disabled`；宿主继续提供 `onPress`、可访问名称和内容。可按选择语义指定 `accessibilityRole`（如 `radio`/`checkbox`）；复选记录通过 `checked` 暴露勾选状态。`selected` 只展示/宣布选中状态，不存储选择；`disabled` 阻止触发并暴露禁用状态。
-- **状态**：默认显示主题 surface 和细边线；选中使用主题 `primarySurface` 与主色边线区分；按压沿用卡片反馈；禁用通过原生 disabled 与降强调表达。加载、错误和结果为空由列表容器负责。
-- **无障碍与边界**：整卡一个触控目标，选择和禁用状态进入 `accessibilityState`；内部图标动作仍用 `IconActionButton` 并停止冒泡。用于实体选择列表时避免再造一套手绘 radio 卡片；状态/视图筛选仍使用 `StatusTabs`/`SelectableChip`。
+- **稳定任务**：在候选实体或可选记录列表里选中一个整卡项目；列表批量选择则通过独立复选框勾选记录。
+- **API**：单项候选选择继续使用受控 `selected`、`checked`、`accessibilityRole` 和 `disabled`。列表批量选择使用 `selection={{ checked, onCheckedChange, accessibilityLabel, accessibilityHint?, disabled?, testID? }}`；`selected` 只展示/宣布选中状态，不存储选择。不得仅设置 `checked` 就假定卡片有可见复选控件。
+- **状态与触控**：默认显示主题 surface 和细边线；选中使用主题 `primarySurface` 与主色边线区分；禁用通过原生 disabled 与降强调表达。提供 `selection` 时，卡片左侧独立复选控件负责勾选，卡片信息区仍可打开详情，卡片底部的 `ListCard.Actions` 仍是独立操作；任何一项点击都不应误触另一项。加载、错误和结果为空由列表容器负责。
+- **无障碍与边界**：复选控件使用 checkbox 语义并宣布 checked/disabled，保留至少 iOS 44pt、Android 48dp 触控范围；详情动作继续使用卡片原有 `accessibilityRole`、名称和提示。宿主管理记录 ID、筛选变化、禁用原因和选中集合；状态/视图筛选仍使用 `StatusTabs`/`SelectableChip`。
+
+## ListScreenContainer 列表批量选择契约
+
+- **稳定任务**：为确实提供批量操作的列表，以一致结构进入、浏览和退出多选模式；批量操作贴近其作用的数据列表。
+- **入口与位置**：仅当宿主提供至少一项当前可用的批量操作时，在现有 `toolbar` 中放置可见的选择入口（通常使用 `ActionButton`）。激活后通过 `ListScreenContainer.selectionToolbar` 插入 `ListBulkActionBar`；顺序固定为页头、搜索/筛选 `toolbar`、选择操作栏、结果区。批量栏不是详情底栏或全屏固定 footer，滚动结果不会被它覆盖。
+- **操作栏结构**：选择栏一直显示已选数量、当前选择范围、本页全选/半选/未选状态、一个主要动作、长尾动作菜单和“退出选择”。零项选中时仍保留范围、全选入口和退出控制；批量动作禁用，避免选择模式无处退出。窄屏和大字模式通过换行容纳内容，不裁切文案、不缩小控件触控目标。
+- **选择范围**：默认 `scope: 'page'`，`selectedCount` 与 `selectableCount` 明确代表当前页 ID，不把总查询数、已加载数或页数混为一个 `total`。只有宿主支持服务端或全量查询选择模型时，才提供 `matchingCount`、`onSelectAllResults` 并切换为 `scope: 'all-matching'`；此时宿主持有查询 token/ID 与排除项，并同时提供本页的选择计数。改动搜索、筛选或排序时，宿主必须清理或重新确认与旧查询不匹配的选择；分页时按既定范围保留或更新。
+- **动作 schema**：`ListBulkActionDescriptor` 使用稳定 `id`、可见 `label`、可选图标、主/中性/危险语义、disabled/loading 与可访问名称。一个 `primary` 常驻，其余动作放入 `overflow`。授权过滤、业务前置条件、危险操作确认、请求、成功/部分成功结果均由宿主负责；组件只 dispatch 稳定动作描述，防重复提交并展示执行态。失败由 `onActionError` 交回宿主，保留其选择集合以便修正或重试；成功后清空、保留或只清理成功记录也由宿主决定。
+- **空间与视觉**：沿用页面 surface 和主题 hairline 分隔线，左右采用 `Spacing.base`（16dp）内边距，控件间距优先 `Spacing.sm`（8dp）；数量采用 `Typography.bodyMedium` 级别，范围说明为辅助文字。选择栏单独占用内容高度，结果区在布局中自然缩小；宽屏尽量一行，窄屏可换为两行，动作按优先级排列并保持 iOS 44pt、Android 48dp 可达热区。
+- **边界**：列表数据、选择 ID、筛选/分页、跨页或全查询状态、权限、导航、API 与确认流程由宿主管理。Sunxu 不直接请求、推断权限或自动清空选择。
+- **兼容性**：旧公开导出 `MultiSelectBar` 保留原 props 与“零项不渲染”等行为并标记弃用；新列表统一使用 `ListBulkActionBar`，不把旧 `total` 重新解释为查询总量。
 
 ## ListCard.Actions 与 SwipeableRow 列表操作契约
 

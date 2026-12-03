@@ -125,6 +125,8 @@ export interface ListScreenContainerProps extends Omit<ScreenContainerProps, 'he
   headerActions?: readonly HeaderAction[];
   /** Search, tabs and filters stay directly above the results they control. */
   toolbar?: React.ReactNode;
+  /** Optional list-selection controls, rendered after search/filters and before results. */
+  selectionToolbar?: React.ReactNode;
 }
 
 /** List-page layout keeps the search/filter toolbar adjacent to the result area. */
@@ -135,6 +137,7 @@ export function ListScreenContainer({
   headerActions,
   headerBackgroundColor,
   toolbar,
+  selectionToolbar,
   children,
   footer,
   safeAreaEdges,
@@ -171,6 +174,7 @@ export function ListScreenContainer({
           {toolbar}
         </View>
       ) : null}
+      {selectionToolbar}
       <View style={styles.flex}>{children}</View>
     </ScreenContainer>
   );
