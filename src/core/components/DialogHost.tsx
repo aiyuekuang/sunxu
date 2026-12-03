@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   dialogActions,
@@ -13,41 +13,35 @@ import { ActionButton } from './ActionButton';
 import { AppText } from './AppText';
 import { CenteredModal } from './CenteredModal';
 
-function DialogPresentation({ layer, dialog }: DialogPresentationProps) {
-  const { options, closing } = dialog;
+function DialogPresentation({ dialog }: DialogPresentationProps) {
+  const { id, options, closing, discarded } = dialog;
   const { colors } = useTheme();
   const actions = dialogActions(options);
-  const wasVisible = useRef(false);
+  const [shouldPresent] = useState(!closing);
+  const [shown, setShown] = useState(false);
 
-  useEffect(() => {
-    if (!closing) {
-      wasVisible.current = true;
-    } else if (!wasVisible.current) {
-      // The request was cleared before a native modal was presented.
-      finishAppDialogClose(layer);
-    }
-  }, [closing, layer]);
+  useLayoutEffect(() => {
+    if (!shouldPresent) finishAppDialogClose(id);
+  }, [id, shouldPresent]);
 
-  const handleDismiss = () => {
-    requestAnimationFrame(async () => {
-      try {
-        await finishAppDialogClose(layer)?.();
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : '操作失败');
-      }
-    });
+  if (!shouldPresent) return null;
+
+  const handleActionError = (error: unknown) => {
+    toast.error(error instanceof Error ? error.message : '操作失败');
   };
 
   return (
     <DialogPresentationContext.Provider value={null}>
       <CenteredModal
-        visible={!closing}
-        onClose={() => requestAppDialogClose(layer)}
-        onDismiss={handleDismiss}
-        title={options.title}
-        closeDisabled={options.dismissible === false}
-        showCloseButton={options.dismissible !== false}
-        footer={(
+        // Finish a native presentation before dismissing it to retain its onDismiss event.
+        visible={!closing || !shown}
+        onShow={() => setShown(true)}
+        onClose={() => requestAppDialogClose(id)}
+        onDismiss={() => finishAppDialogClose(id)}
+        title={discarded ? '' : options.title}
+        closeDisabled={closing || options.dismissible === false}
+        showCloseButton={!discarded && options.dismissible !== false}
+        footer={discarded ? null : (
           <View style={actions.length === 2 ? styles.row : styles.stack}>
             {actions.map((action) => (
               <ActionButton
@@ -58,7 +52,7 @@ function DialogPresentation({ layer, dialog }: DialogPresentationProps) {
                     ? 'danger'
                     : action.role === 'cancel' ? 'secondary' : 'primary'
                 }
-                onPress={() => requestAppDialogClose(layer, action)}
+                onPress={() => requestAppDialogClose(id, action, handleActionError)}
                 disabled={closing}
               >
                 {action.label}
@@ -67,7 +61,7 @@ function DialogPresentation({ layer, dialog }: DialogPresentationProps) {
           </View>
         )}
       >
-        {options.message ? (
+        {!discarded && options.message ? (
           <AppText style={[Typography.body, { color: colors.text }]}>
             {options.message}
           </AppText>
@@ -82,7 +76,7 @@ export function DialogHost({ children }: { children?: ReactNode }) {
   return (
     <DialogPresentationContext.Provider value={DialogPresentation}>
       {children}
-      <DialogLayer root />
+      <DialogLayer />
     </DialogPresentationContext.Provider>
   );
 }

@@ -11,7 +11,14 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { FontSize, Radius, Shadow, Spacing } from '../theme/tokens';
+import {
+  FontSize,
+  MIN_TOUCH_TARGET,
+  MIN_TOUCH_TARGET_ANDROID,
+  Radius,
+  Shadow,
+  Spacing,
+} from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { ActionButton, type ActionButtonIconName } from './ActionButton';
 import { AppText as Text } from './AppText';
@@ -19,7 +26,7 @@ import { Divider } from './Divider';
 import { SelectionIndicator } from './SelectionIndicator';
 
 export interface ListCardProps {
-  /** Makes the card the primary action. With Actions, only the information area is tappable. */
+  /** Makes the card the primary action. Independent actions stay outside the information target. */
   onPress?: () => void;
   /** Optional secondary action for a long press. */
   onLongPress?: () => void;
@@ -36,6 +43,8 @@ export interface ListCardProps {
   checked?: boolean;
   /** Independent checkbox for list-level selection. The card body remains the detail action. */
   selection?: ListCardSelectionProps;
+  /** One compact action, usually an IconActionButton, beside the card's information. */
+  trailingAction?: React.ReactElement;
   /** Prevents the card action and announces the disabled state. */
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -102,8 +111,7 @@ export interface ListCardActionsProps {
 
 /**
  * Shared list-card surface. Without press handlers it stays a plain View.
- * With an action row, `onPress` applies only to the information area so the
- * row actions remain independent controls.
+ * With separate actions, `onPress` applies only to the information area.
  */
 export function ListCard({
   onPress,
@@ -115,6 +123,7 @@ export function ListCard({
   accessibilityRole = 'button',
   checked,
   selection,
+  trailingAction,
   disabled = false,
   style,
   children,
@@ -135,19 +144,57 @@ export function ListCard({
   const contentChildren = cardChildren.filter(
     (child) => !(isValidElement(child) && child.type === CardActions),
   );
-  const hasActionSections = actionSections.length > 0;
+  const hasIndependentActions = Boolean(trailingAction) || actionSections.length > 0;
 
   const cardStyle = [
     styles.card,
     {
       backgroundColor: cardSelected ? colors.primarySurface : colors.surface,
       borderColor: cardSelected ? colors.primary : colors.borderLight,
-      opacity: disabled && !hasActionSections ? 0.5 : 1,
+      opacity: disabled && !hasIndependentActions ? 0.5 : 1,
     },
     style,
   ];
 
-  if (selection) {
+  if (selection || hasIndependentActions) {
+    const contentStyle = [
+      styles.cardContent,
+      trailingAction && styles.trailingContent,
+      { opacity: disabled ? 0.5 : 1 },
+    ];
+    const information = contentChildren.length > 0 ? (
+      onPress || onLongPress ? (
+        <TouchableOpacity
+          style={[...contentStyle, selection && styles.selectionContent]}
+          onPress={onPress}
+          onLongPress={onLongPress}
+          disabled={disabled}
+          activeOpacity={0.75}
+          accessibilityRole={accessibilityRole}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={accessibilityHint}
+          accessibilityState={contentAccessibilityState}
+        >
+          {contentChildren}
+        </TouchableOpacity>
+      ) : (
+        <View style={contentStyle}>{contentChildren}</View>
+      )
+    ) : null;
+    const body = (
+      <>
+        {trailingAction ? (
+          <View style={styles.trailingRow}>
+            {information}
+            <View collapsable={false} style={styles.trailingAction}>{trailingAction}</View>
+          </View>
+        ) : information}
+        {actionSections}
+      </>
+    );
+
+    if (!selection) return <View style={cardStyle}>{body}</View>;
+
     const selectionDisabled = disabled || Boolean(selection.disabled);
     return (
       <View style={[cardStyle, styles.selectionCard]}>
@@ -171,61 +218,7 @@ export function ListCard({
         >
           <SelectionIndicator kind="checkbox" selected={selection.checked} />
         </Pressable>
-        <View style={styles.selectionBody}>
-          {contentChildren.length > 0 ? (
-            onPress || onLongPress ? (
-              <TouchableOpacity
-                style={[styles.cardContent, styles.selectionContent, { opacity: disabled ? 0.5 : 1 }]}
-                onPress={onPress}
-                onLongPress={onLongPress}
-                disabled={disabled}
-                activeOpacity={0.75}
-                accessibilityRole={accessibilityRole}
-                accessibilityLabel={accessibilityLabel}
-                accessibilityHint={accessibilityHint}
-                accessibilityState={contentAccessibilityState}
-              >
-                {contentChildren}
-              </TouchableOpacity>
-            ) : (
-              <View style={[styles.cardContent, { opacity: disabled ? 0.5 : 1 }]}>
-                {contentChildren}
-              </View>
-            )
-          ) : null}
-          {actionSections}
-        </View>
-      </View>
-    );
-  }
-
-  // Keep detail navigation separate from the action row. This avoids nested
-  // interactive elements when a card has independently tappable actions.
-  if (actionSections.length > 0) {
-    return (
-      <View style={cardStyle}>
-        {contentChildren.length > 0 ? (
-          onPress || onLongPress ? (
-            <TouchableOpacity
-              style={[styles.cardContent, { opacity: disabled ? 0.5 : 1 }]}
-              onPress={onPress}
-              onLongPress={onLongPress}
-              disabled={disabled}
-              activeOpacity={0.75}
-              accessibilityRole={accessibilityRole}
-              accessibilityLabel={accessibilityLabel}
-              accessibilityHint={accessibilityHint}
-              accessibilityState={contentAccessibilityState}
-            >
-              {contentChildren}
-            </TouchableOpacity>
-          ) : (
-            <View style={[styles.cardContent, { opacity: disabled ? 0.5 : 1 }]}>
-              {contentChildren}
-            </View>
-          )
-        ) : null}
-        {actionSections}
+        <View style={styles.selectionBody}>{body}</View>
       </View>
     );
   }
@@ -438,6 +431,22 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     gap: Spacing.xs,
+  },
+  trailingRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  trailingContent: {
+    flex: 1,
+    minWidth: 0,
+  },
+  trailingAction: {
+    minWidth: Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET,
+    minHeight: Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET,
+    alignSelf: 'flex-start',
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   selectionCard: {
     flexDirection: 'row',

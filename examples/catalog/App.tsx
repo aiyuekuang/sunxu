@@ -470,9 +470,19 @@ function ComponentExamples({
             <ListCard
               onPress={() => setListCardSelected((selected) => !selected)}
               selected={listCardSelected}
+              accessibilityRole="radio"
               accessibilityLabel="选择候选实体示例"
+              trailingAction={(
+                <IconActionButton
+                  icon="phone-outline"
+                  tone="primary"
+                  accessibilityLabel="拨打候选实体示例"
+                  onPress={() => setFeedback('已单独触发拨打示例')}
+                />
+              )}
             >
-              <AppText style={{ color: colors.text }}>候选实体选择示例</AppText>
+              <ListCard.Title>候选实体选择示例</ListCard.Title>
+              <ListCard.Subtitle>选择候选实体或直接拨打</ListCard.Subtitle>
             </ListCard>
             <SwipeableRow
               rightActions={[

@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
-import { DialogLayer } from '../dialogs/DialogLayer';
+import { DialogLayer, useNativeDialogLayer } from '../dialogs/DialogLayer';
 import { useModalDismiss } from '../dialogs/useModalDismiss';
 import { FontSize, Radius, Shadow, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -27,6 +27,7 @@ import { ModalRequestCloseContext, useModalRequestCloseRegistry } from './ModalR
 interface CenteredModalBaseProps {
   visible: boolean;
   onClose: () => void;
+  onShow?: () => void;
   onDismiss?: () => void;
   title: string;
   children: React.ReactNode;
@@ -75,6 +76,7 @@ export type CenteredModalProps = CenteredModalBaseProps & CenteredModalFooterPro
 export function CenteredModal({
   visible,
   onClose,
+  onShow,
   onDismiss,
   title,
   children,
@@ -101,7 +103,11 @@ export function CenteredModal({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const requestCloseRegistry = useModalRequestCloseRegistry();
-  const onNativeDismiss = useModalDismiss(visible, onDismiss);
+  const { layer, onLayerShow, onLayerDismiss } = useNativeDialogLayer(visible);
+  const onNativeDismiss = useModalDismiss(visible, () => {
+    onLayerDismiss();
+    onDismiss?.();
+  });
   const footerVisible = !!confirmText || footer != null;
   const horizontalInset = Math.max(insets.left, insets.right, Spacing.base);
   const availableHeight = Math.max(
@@ -167,6 +173,10 @@ export function CenteredModal({
       statusBarTranslucent={Platform.OS === 'android'}
       navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={handleRequestClose}
+      onShow={() => {
+        onLayerShow();
+        onShow?.();
+      }}
       onDismiss={onNativeDismiss}
     >
       <ModalRequestCloseContext.Provider value={requestCloseRegistry}>
@@ -238,7 +248,7 @@ export function CenteredModal({
               ) : null}
             </View>
             <Toast config={toastConfig} topOffset={Math.max(insets.top, Spacing.base) + Spacing.sm} />
-            <DialogLayer />
+            <DialogLayer layer={layer} />
           </View>
         </BottomSheetModalProvider>
       </ModalRequestCloseContext.Provider>

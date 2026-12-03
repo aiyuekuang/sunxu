@@ -1,25 +1,49 @@
-import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import type { ComponentType } from 'react';
-import { getActiveAppDialog, registerDialogLayer, subscribeToAppDialogs } from './appDialog';
+import {
+  finishNativeDialogLayerDismiss,
+  getActiveAppDialog,
+  registerRootDialogLayer,
+  removeDialogLayer,
+  subscribeToAppDialogs,
+  updateNativeDialogLayer,
+} from './appDialog';
 
 export interface DialogPresentationProps {
-  layer: symbol;
   dialog: NonNullable<ReturnType<typeof getActiveAppDialog>>;
 }
 
 export const DialogPresentationContext = createContext<ComponentType<DialogPresentationProps> | null>(null);
 
-/** The native modal layer supplies the current presenting view controller on iOS. */
-export function DialogLayer({ root = false }: { root?: boolean }) {
+/** The wrapper stays mounted through the native modal's dismissal event. */
+export function useNativeDialogLayer(visible: boolean) {
+  const hosted = useContext(DialogPresentationContext) !== null;
+  const [layer] = useState(() => Symbol('Sunxu native dialog layer'));
+
+  useLayoutEffect(() => {
+    if (hosted) return () => removeDialogLayer(layer);
+  }, [hosted, layer]);
+
+  useLayoutEffect(() => {
+    if (hosted) updateNativeDialogLayer(layer, visible ? 'presenting' : 'dismissing');
+  }, [hosted, layer, visible]);
+
+  const onLayerShow = useCallback(() => updateNativeDialogLayer(layer, 'presented'), [layer]);
+  const onLayerDismiss = useCallback(() => finishNativeDialogLayerDismiss(layer), [layer]);
+  return { layer, onLayerShow, onLayerDismiss };
+}
+
+export function DialogLayer({ layer: nativeLayer }: { layer?: symbol }) {
   const Presentation = useContext(DialogPresentationContext);
-  const [layer] = useState(() => Symbol('Sunxu dialog layer'));
+  const [rootLayer] = useState(() => Symbol('Sunxu root dialog layer'));
+  const layer = nativeLayer ?? rootLayer;
   const dialog = useSyncExternalStore(subscribeToAppDialogs, getActiveAppDialog, getActiveAppDialog);
 
   useLayoutEffect(() => {
-    if (Presentation) return registerDialogLayer(layer, root);
-  }, [layer, Presentation, root]);
+    if (Presentation && nativeLayer === undefined) return registerRootDialogLayer(rootLayer);
+  }, [nativeLayer, Presentation, rootLayer]);
 
   return Presentation && dialog?.layer === layer
-    ? <Presentation layer={layer} dialog={dialog} />
+    ? <Presentation key={dialog.id} dialog={dialog} />
     : null;
 }

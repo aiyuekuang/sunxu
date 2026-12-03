@@ -12,8 +12,8 @@
 
 - 在主题 Provider 内用 `DialogHost` 包裹应用。页面和业务回调可用 `showAppDialog({ title, message, actions, dismissible })` 打开短时说明、确认或重试提示。省略 `actions` 时显示「我知道了」。每项操作提供 `label`，并可指定 `role`（`default`、`cancel`、`destructive`）和 `onPress`。
 - 共享提示使用 `CenteredModal`、固定底栏和 `ActionButton`。双操作等分空间，窄屏可换行，三项或更多操作纵向排列，长消息可滚动。`dismissible: false` 用于必须明确完成的操作，关闭按钮、遮罩和系统返回无法关闭提示。
-- 已安装宿主时按顺序显示提示。Sunxu 原生模态容器在当前窗口提供提示层。选择后等弹窗关闭，再执行宿主回调。账号或租户切换可调用 `clearAppDialogs()` 清除未执行的操作。长 Toast 在已安装宿主时也沿用共享提示。旧 `confirmAlert` 和 `messageAlert` 保留原生契约。
-- `FullScreenModal` 和 `CenteredModal` 的 `onDismiss` 在 iOS 原生关闭后触发，在 Android 提交隐藏状态后触发。源弹窗关闭时需要留存的 Toast 可在该回调中显示。
+- 已安装宿主时按顺序显示提示。Sunxu 在最上层原生弹窗显示完成后打开提示。弹窗进场或退场期间，新提示继续排队。提示关闭或源弹窗卸载后，已选择的操作只执行一次。账号或租户切换可调用 `clearAppDialogs()` 清除排队中的提示及尚未执行的操作。长 Toast 也沿用共享提示。旧 `confirmAlert` 和 `messageAlert` 保留原生契约。
+- `CenteredModal.onShow` 在原生弹窗出现后触发。`FullScreenModal` 和 `CenteredModal` 的 `onDismiss` 在 iOS 原生关闭后触发，在 Android 提交隐藏状态后触发。关闭弹窗后需要显示的 Toast 可在该回调中触发。
 - `BottomTabBar.onLongPress` 独立报告页签长按，宿主据此转发导航事件。Catalog 展示居中弹窗内打开提示以及底栏长按。原生叠层、几何和设备交互尚未验证。
 
 ## IconActionButton 工具栏与切换状态
@@ -35,7 +35,7 @@
 
 - **稳定任务**：点击结果卡片打开详情或展开卡片内的补充信息。
 - **API**：沿用 `onPress`、`accessibilityLabel` 和 `accessibilityHint`；新增可选 `expanded`，只负责向读屏暴露展开状态，不代替宿主的可见箭头、展开内容或状态管理。
-- **状态**：未提供 `onPress` 时继续渲染静态容器；提供 `onPress` 且没有 `ListCard.Actions` 时成为整卡触控目标；包含 `ListCard.Actions` 时只让信息区响应详情点击，底部按钮保持独立触控目标。展开/收起由宿主状态控制，并通过 `accessibilityState.expanded` 同步给辅助技术。
+- **状态**：未提供 `onPress` 时继续渲染静态容器；提供 `onPress` 且没有独立操作时成为整卡触控目标。使用 `ListCard.Actions` 或 `trailingAction` 时，由信息区响应详情点击，各操作保有独立触控目标。展开/收起由宿主状态控制，并通过 `accessibilityState.expanded` 同步给辅助技术。
 - **边界**：不负责详情路由、数据加载或列表筛选。最近邻替代是 `ScalePressable` 加手绘卡片表面；它绕过 ListCard 的统一容器语义和列表样式。
 
 ## ListCard 选择状态契约
@@ -60,9 +60,10 @@
 
 - **稳定任务**：在记录卡片底部直接提供最常用的记录级操作，把低频操作收进按需展开的左滑区，减少卡片高度和动作竞争。
 - **组件分工**：`ListCard.Actions` 只承载卡片底部可见操作；常用操作最多 3 个。每个按钮使用 `ListCard.Action`，由它统一套用 Sunxu `ActionButton` 的 `text` 变体、紧凑尺寸和语义色；`ListCard.Actions` 自动等分按钮并插入主题分隔线。`SwipeableRow.rightActions` 承载低频操作和第 4 项起的溢出动作，由 `SwipeableRow` 统一处理左滑展开、行详情点击及动作按钮的禁用/加载状态。
+- **单个行内动作**：只需保留一个独立、常用图标动作时，通过 `ListCard.trailingAction` 传入 `IconActionButton`，例如号码列表拨打或分组选项置顶。信息区允许按可用宽度收缩或换行，行尾动作保留 iOS 44pt、Android 48dp 的空间。宿主给按钮设置独立可访问名称和所需的选中、禁用或加载状态。需要多个带文字的动作时，仍使用底部 `ListCard.Actions`。
 - **视觉与响应式**：可见操作保持单行、轻量，不堆叠成多行全宽实心或描边按钮。只有一个明确主操作时才可用主色文字强调；分隔线使用主题色并在浅色、深色主题下都清楚可见。窄屏、长文案或大字模式下优先把低优先级操作移入左滑区，不压缩触控目标或让按钮换行。
 - **动作和数据边界**：操作、权限、业务状态和回调由宿主提供；组件只负责呈现和交互。左滑只展开操作区，不直接提交删除等高风险动作。滑动区内每项操作都须保留键盘和辅助技术可到达的非手势入口（如该记录详情中的操作菜单）；关键操作还须有清楚可见的非手势入口。
-- **行点击与组合**：卡片含有 `ListCard.Actions` 时，详情点击由 `ListCard.onPress` 持有；组件只将卡片信息区设为详情触控区，底部操作区作为并列按钮，不会被详情按钮包裹。`ListCard.Action` 自动阻止事件冒泡。此时 `SwipeableRow` 只承载左滑操作，不设置 `SwipeableRow.onPress`，避免整行按钮包裹内部按钮。没有卡片内操作区时，详情点击可由 `SwipeableRow.onPress` 或 `ListCard.onPress` 持有，两者不要同时设置。
+- **行点击与组合**：卡片含 `ListCard.Actions` 或 `trailingAction` 时，详情点击由 `ListCard.onPress` 持有。卡片信息区、行尾动作和底部操作区各自拥有触控目标，`ListCard.Action` 自动阻止事件冒泡。此时 `SwipeableRow` 只承载左滑操作。没有卡片内操作区时，详情点击可由 `SwipeableRow.onPress` 或 `ListCard.onPress` 持有。
 - **API 与边界**：`ListCard.Action` 提供 `neutral`、`primary`、`success`、`warning`、`danger` 语义色，以及禁用、加载、无障碍名称和提示；`ListCard.Actions` 自动插入分隔线，开发态发现超过 3 个可见操作时只警告、不截断或丢弃动作。组件不会自动替宿主拆分溢出动作；宿主将低频/第 4 项起的动作传给外层 `SwipeableRow.rightActions`。非交互提示内容可继续放在 `ListCard.Actions` 中，并显示在按钮栏上方。
 - **可选图标**：`ListCard.Action` 的 `icon` 使用 `ActionButtonIconName`，在可见文案前呈现与文字同色的装饰图标。默认仅显示文字。整项仍为一个按钮，字符串文案作为默认无障碍名称，可用 `accessibilityLabel` 指定更完整的名称。加载时进度指示器占用图标位置，禁用、按压与触控尺寸沿用 `ActionButton`。
 - **最近邻替代及拒绝原因**：把多个动作做成上下堆叠的大按钮会拉长每条记录并让次要动作获得过高视觉权重；把 4 个以上按钮全部常驻则会挤压记录信息，因此不采用这两种布局。
