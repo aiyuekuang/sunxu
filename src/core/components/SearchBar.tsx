@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { FontSize, MIN_TOUCH_TARGET_ANDROID, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useScaledFontSize } from '../theme/font-scale';
+import { AppText } from './AppText';
 import { useBottomSheetTextInput } from './BottomSheetContext';
 import { IconActionButton } from './IconActionButton';
 
@@ -12,6 +13,8 @@ export interface SearchBarProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
+  /** 长占位文案按输入区宽度缩小字号并保持单行；默认 false。 */
+  placeholderAutoFit?: boolean;
   autoFocus?: boolean;
   /** 编码/序列号等搜索关闭输入纠正（透传给内部输入框） */
   autoCorrect?: boolean;
@@ -27,6 +30,7 @@ export function SearchBar({
   value,
   onChangeText,
   placeholder = '搜索...',
+  placeholderAutoFit = false,
   autoFocus,
   autoCorrect,
   autoCapitalize,
@@ -88,23 +92,41 @@ export function SearchBar({
         color={focused ? colors.primary : colors.textMuted}
         style={styles.icon}
       />
-      <InputComponent
-        key={inputKey}
-        style={[styles.input, { color: colors.text, fontSize: inputFontSize, minHeight: MIN_TOUCH_TARGET_ANDROID }]}
-        {...inputProps}
-        placeholder={placeholder}
-        placeholderTextColor={colors.textMuted}
-        // Android 会把长占位文案按两行测量，固定高度容器内会被裁切；必须显式单行
-        numberOfLines={1}
-        autoFocus={autoFocus}
-        autoCorrect={autoCorrect}
-        autoCapitalize={autoCapitalize}
-        returnKeyType="search"
-        onSubmitEditing={onSubmitEditing}
-        accessibilityLabel={accessibilityLabel}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-      />
+      <View style={styles.inputWrapper}>
+        <InputComponent
+          key={inputKey}
+          style={[
+            styles.input,
+            { color: colors.text, fontSize: inputFontSize, minHeight: MIN_TOUCH_TARGET_ANDROID },
+          ]}
+          {...inputProps}
+          placeholder={placeholder}
+          placeholderTextColor={placeholderAutoFit ? 'transparent' : colors.textMuted}
+          // Android may measure long placeholder text across multiple lines inside this fixed-height row.
+          numberOfLines={1}
+          autoFocus={autoFocus}
+          autoCorrect={autoCorrect}
+          autoCapitalize={autoCapitalize}
+          returnKeyType="search"
+          onSubmitEditing={onSubmitEditing}
+          accessibilityLabel={accessibilityLabel}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+        />
+        {placeholderAutoFit && value.length === 0 && placeholder.length > 0 && (
+          <View pointerEvents="none" style={styles.placeholderLayer}>
+            <AppText
+              accessible={false}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              numberOfLines={1}
+              style={[styles.placeholder, { color: colors.textMuted }]}
+            >
+              {placeholder}
+            </AppText>
+          </View>
+        )}
+      </View>
       {value.length > 0 && (
         <IconActionButton
           icon="close-circle"
@@ -132,9 +154,24 @@ const styles = StyleSheet.create({
   icon: {
     flexShrink: 0,
   },
+  inputWrapper: {
+    flex: 1,
+    flexDirection: 'row',
+    minWidth: 0,
+  },
   input: {
     flex: 1,
     fontSize: FontSize.base,
+    minWidth: 0,
     padding: 0,
+  },
+  placeholderLayer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+  },
+  placeholder: {
+    fontSize: FontSize.base,
+    flexShrink: 1,
+    minWidth: 0,
   },
 });

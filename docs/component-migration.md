@@ -1,5 +1,11 @@
 # 组件盘点与精选规范
 
+## 2026-12-03 SearchBar 长占位文案自适应
+
+- `SearchBarProps.placeholderAutoFit` 是可选开关，默认 `false`。启用后，占位文案根据输入区的实际宽度缩小字号并保持单行；用户输入仍使用原有字号和字体缩放设置。
+- 自适应占位文案使用 `AppText` 的单行缩放能力；原生输入框仍保留原占位文案和 `accessibilityLabel`，可见占位文本不重复进入读屏焦点。
+- 列表容器可通过 `searchPlaceholderAutoFit` 把该能力传给搜索框；Catalog 提供长占位文案示例。设备渲染尚未验证，标记 `UNVERIFIED`。
+
 ## 2026-12-03 列表卡片、详情字段与内嵌状态
 
 - `ListCard.Title` 在同一行空间不足时允许收缩，类型、状态标签可直接使用 `Badge`，标题仍沿用 `numberOfLines` 控制换行。

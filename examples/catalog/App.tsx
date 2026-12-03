@@ -725,9 +725,10 @@ function ComponentExamples({
           <SearchBar
             value={search}
             onChangeText={setSearch}
-            placeholder="搜索客户或联系人"
+            placeholder="搜索名称、编号、联系人、供应商或负责人"
+            placeholderAutoFit
             variant="surface"
-            accessibilityLabel="搜索客户或联系人"
+            accessibilityLabel="搜索名称、编号、联系人、供应商或负责人"
             rightAccessory={
               <Pressable
                 onPress={() => setFeedback('已打开筛选')}
