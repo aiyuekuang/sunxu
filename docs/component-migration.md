@@ -575,3 +575,42 @@ Tel App 已改用以上契约，并将列表/表单/工作台容器、错误边�
 - 该试点仅位于 `examples/catalog`，不属于 Sunxu 公共 API。字段值、校验、显隐、权限、请求、路由和提交行为继续由宿主维护；当前配置在 TypeScript 中静态定义，不从服务端加载，也不执行表达式。
 - 目的在于验证可共享的 UI 结构子集。当前不引入通用表单引擎、整页 schema 或业务自定义字段 schema；只有多个真实宿主使用同一字段契约后，才考虑提升到 `src/core`。
 - 结构复用 Catalog 现有 `FormSection`、`FormField`、`DetailCard` 和 `InfoRow`，不改变既有表单/详情可见内容、交互或样式。运行态渲染未重新核验时标记为 `UNVERIFIED`。
+
+## 2026-12-04 FilterBar 注册式自定义筛选
+
+- `FilterBar.filters` 支持 `type: 'custom'`。`key` 标识筛选项，`label` 提供筛选名称，`placement` 使用 `quick` 或 `advanced`。`rendererKey` 引用宿主传入的 `renderers` 组件注册表，`props` 对应该组件的配置。用 `ListFilterConfig<typeof renderers>` 声明 schema 时，TypeScript 按注册键检查对应的 props。
+- 自定义组件接收 `filter: FilterRendererContext`。`filter.values` 仅含该项声明的值键，`filter.setValues(patch)` 更新这些键，传入 `undefined` 清除对应值。`valueKeys` 省略时使用 `[key]`，一项编辑多个值时显式列全。不同筛选项应使用各自的值键。当前值仍为 `string | undefined`，宿主可用字符串 ID 表示实体，并按自己的查询契约组装请求参数。
+- 快捷筛选按 schema 顺序渲染，变更即时提交。高级筛选进入全屏面板的滚动区并编辑草稿，关闭放弃草稿，底栏的「重置」清空草稿，「应用」提交当前编辑。高级筛选徽标按已应用的自定义项计数，同一项存在多个值也只计一次。
+- 启用 `storageKey` 和「记住筛选条件」后，读写只处理当前 schema 中可记忆的值键。`persist: false` 排除整项，恢复时保留宿主传入的其他值。注册键不存在时显示不可用，跳过该项的记忆读写。已应用的高级条件仍可通过「重置」后点击「应用」清除。
+- 注册组件复用 `SelectableChip`、`PickerField` 等标准控件，并用受控值回填选中状态。候选、权限、查询与业务含义由宿主管理。原有 `leadingExtra`、`extra`、`advancedExtra` 与旧版分组配置仍可接入。
+
+```tsx
+import { useState } from 'react';
+import { FilterBar, SelectableChip, type FilterRendererContext, type ListFilterConfig } from 'sunxu';
+
+function SourceChip({ filter, sourceId }: { filter: FilterRendererContext; sourceId: string }) {
+  const selected = filter.values.sourceId === sourceId;
+  return (
+    <SelectableChip
+      label={filter.label}
+      selected={selected}
+      onPress={() => filter.setValues({ sourceId: selected ? undefined : sourceId })}
+    />
+  );
+}
+
+const renderers = { sourceChip: SourceChip };
+const filters = [
+  {
+    type: 'custom', key: 'source', label: '仅看线上', placement: 'quick',
+    rendererKey: 'sourceChip', valueKeys: ['sourceId'], props: { sourceId: 'online' },
+  },
+] satisfies readonly ListFilterConfig<typeof renderers>[];
+
+export function SourceFilters() {
+  const [values, setValues] = useState<Record<string, string | undefined>>({});
+  return <FilterBar filters={filters} renderers={renderers} values={values} onChange={setValues} />;
+}
+```
+
+Catalog 的 `FilterBar` 示例覆盖快捷与高级注册项。设备渲染和交互验收为 `UNVERIFIED`。

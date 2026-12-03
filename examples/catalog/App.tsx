@@ -60,6 +60,7 @@ import {
   TreePickerField,
   type EntityFilterValue,
   type EntityPickerFetchFn,
+  type FilterRendererContext,
   type InfoRowProps,
   type AttachmentFieldItem,
   type BottomTabItem,
@@ -185,7 +186,76 @@ const pickerOptions: PickerOption[] = [
   { label: '吴专员', value: 'wu' },
 ];
 
-const demoAdvancedFilters: ListFilterConfig[] = [
+const myRecordsKey = 'mine';
+const contactChannelKeys = ['contactByPhone', 'contactByEmail'] as const;
+
+function CatalogMineFilter({
+  filter,
+  selectedValue,
+}: {
+  filter: FilterRendererContext;
+  selectedValue: string;
+}) {
+  const selected = filter.values[myRecordsKey] === selectedValue;
+
+  return (
+    <SelectableChip
+      label={filter.label}
+      selected={selected}
+      onPress={() => filter.setValues({ [myRecordsKey]: selected ? undefined : selectedValue })}
+      accessibilityLabel={`${filter.label}筛选`}
+      size="sm"
+    />
+  );
+}
+
+function CatalogContactChannelFilter({
+  filter,
+  labels,
+}: {
+  filter: FilterRendererContext;
+  labels: Record<(typeof contactChannelKeys)[number], string>;
+}) {
+  return (
+    <View>
+      {contactChannelKeys.map((key) => (
+        <CheckboxField
+          key={key}
+          label={labels[key]}
+          value={filter.values[key] === '1'}
+          onValueChange={(checked) => filter.setValues({ [key]: checked ? '1' : undefined })}
+        />
+      ))}
+    </View>
+  );
+}
+
+const catalogFilterRenderers = {
+  mine: CatalogMineFilter,
+  contactChannels: CatalogContactChannelFilter,
+};
+
+const catalogFilters = [
+  {
+    type: 'custom',
+    placement: 'quick',
+    key: myRecordsKey,
+    label: '仅我的',
+    rendererKey: 'mine',
+    props: { selectedValue: '1' },
+  },
+  {
+    type: 'option',
+    placement: 'quick',
+    key: 'period',
+    label: '快捷时间',
+    includeAllOption: false,
+    options: [
+      { label: '今天', value: 'today' },
+      { label: '近 3 天', value: 'last3days' },
+      { label: '本周', value: 'thisWeek' },
+    ],
+  },
   {
     type: 'option',
     placement: 'advanced',
@@ -276,7 +346,16 @@ const demoAdvancedFilters: ListFilterConfig[] = [
     label: '关键字',
     placeholder: '输入名称或编码',
   },
-];
+  {
+    type: 'custom',
+    placement: 'advanced',
+    key: 'contactChannels',
+    label: '联系渠道',
+    rendererKey: 'contactChannels',
+    valueKeys: contactChannelKeys,
+    props: { labels: { contactByPhone: '电话', contactByEmail: '邮件' } },
+  },
+] satisfies readonly ListFilterConfig<typeof catalogFilterRenderers>[];
 
 type DemoEntity = { id: string; name: string; categoryId: string; detail: string };
 
@@ -361,11 +440,9 @@ function ComponentExamples({
   const [disabledTimelineFilter, setDisabledTimelineFilter] = useState<TimelineFilterDemo>('all');
   const [customerOpportunity, setCustomerOpportunity] = useState<CustomerOpportunityDemo>('customers');
   const [search, setSearch] = useState('');
-  const [quickPeriod, setQuickPeriod] = useState('today');
-  const [priorityFilterActive, setPriorityFilterActive] = useState(false);
-  const [advancedFilterValues, setAdvancedFilterValues] = useState<
+  const [catalogFilterValues, setCatalogFilterValues] = useState<
     Record<string, string | undefined>
-  >({});
+  >({ period: 'today' });
   const [rememberedFilterActive, setRememberedFilterActive] = useState(false);
   const [pickerValue, setPickerValue] = useState('lin');
   const [chipValue, setChipValue] = useState('ready');
@@ -402,7 +479,7 @@ function ComponentExamples({
     setDisabledTimelineFilter('all');
     setCustomerOpportunity('customers');
     setSearch('');
-    setAdvancedFilterValues({});
+    setCatalogFilterValues({ period: 'today' });
     setRememberedFilterActive(false);
     setPickerValue('lin');
     setChipValue('ready');
@@ -807,35 +884,10 @@ function ComponentExamples({
             </AppText>
           </View>
           <FilterBar
-            leadingExtra={
-              <SelectableChip
-                label="仅我的"
-                selected={priorityFilterActive}
-                onPress={() => setPriorityFilterActive((active) => !active)}
-                accessibilityLabel="仅我的筛选"
-                size="sm"
-              />
-            }
-            filters={[
-              {
-                type: 'option',
-                placement: 'quick',
-                key: 'period',
-                label: '快捷时间',
-                includeAllOption: false,
-                options: [
-                  { label: '今天', value: 'today' },
-                  { label: '近 3 天', value: 'last3days' },
-                  { label: '本周', value: 'thisWeek' },
-                ],
-              },
-              ...demoAdvancedFilters,
-            ]}
-            values={{ ...advancedFilterValues, period: quickPeriod }}
-            onChange={(values) => {
-              setAdvancedFilterValues(values);
-              if (values.period) setQuickPeriod(values.period);
-            }}
+            filters={catalogFilters}
+            renderers={catalogFilterRenderers}
+            values={catalogFilterValues}
+            onChange={setCatalogFilterValues}
           />
         </View>
 

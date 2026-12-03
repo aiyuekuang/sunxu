@@ -158,8 +158,53 @@ export interface TextListFilterConfig {
   persist?: boolean;
 }
 
+type BuiltInFilterConfig = OptionFilterConfig | DateRangeListFilterConfig | TextListFilterConfig;
+type FilterValues = Record<string, string | undefined>;
+
+/** Controlled values for just the keys owned by a registered filter. */
+export interface FilterRendererContext {
+  label: string;
+  placement: 'quick' | 'advanced';
+  values: Readonly<FilterValues>;
+  /** Set one or more declared keys together. Set a key to undefined to clear it. */
+  setValues: (patch: Readonly<FilterValues>) => void;
+}
+
+export type FilterRendererRegistry = Readonly<Record<string, React.ComponentType<never>>>;
+
+interface CustomFilterConfigBase {
+  type: 'custom';
+  placement: FilterRendererContext['placement'];
+  key: string;
+  label: string;
+  rendererKey: string;
+  /** Value keys owned by the filter. Defaults to its own key. */
+  valueKeys?: readonly [string, ...string[]];
+  persist?: boolean;
+  props?: object;
+}
+
+type RendererConfig<Props> =
+  {} extends Omit<Props, 'filter'>
+    ? { props?: Omit<Props, 'filter'> & { filter?: never } }
+    : { props: Omit<Props, 'filter'> & { filter?: never } };
+
+/** The registration supplies the component and its public configuration type. */
+export type CustomFilterConfig<Registry extends FilterRendererRegistry> = {
+  [Key in Extract<keyof Registry, string>]: Registry[Key] extends React.ComponentType<infer Props>
+    ? Props extends { filter: infer Context }
+      ? FilterRendererContext extends Context
+        ? Omit<CustomFilterConfigBase, 'rendererKey' | 'props'> & {
+            rendererKey: Key;
+          } & RendererConfig<Props>
+        : never
+      : never
+    : never;
+}[Extract<keyof Registry, string>];
+
 /** 统一筛选配置项 */
-export type ListFilterConfig = OptionFilterConfig | DateRangeListFilterConfig | TextListFilterConfig;
+export type ListFilterConfig<Registry extends FilterRendererRegistry = Record<never, never>> =
+  BuiltInFilterConfig | CustomFilterConfig<Registry>;
 
 export interface AdvancedFilterExtraArgs {
   values: Record<string, string | undefined>;
@@ -201,22 +246,58 @@ interface FilterBarCommonProps {
   onStorageError?: (error: unknown) => void | Promise<void>;
 }
 
-export type FilterBarProps = FilterBarCommonProps & (
-  | {
-      /** Unified quick/advanced API. Keep primary status tabs in `StatusTabs`. */
-      filters: readonly ListFilterConfig[];
-      quickFilters?: never;
-      advancedFilters?: never;
-    }
-  | {
-      /** @deprecated Use `filters` with an explicit `placement`. */
-      filters?: never;
-      /** @deprecated Use `filters` with `placement: 'quick'`. */
-      quickFilters: readonly FilterConfig[];
-      /** @deprecated Use `filters` with `placement: 'advanced'`. */
-      advancedFilters?: readonly AdvancedFilterConfig[];
-    }
+type LegacyFilterBarProps = {
+  /** @deprecated Use `filters` with an explicit `placement`. */
+  filters?: never;
+  /** @deprecated Use `filters` with `placement: 'quick'`. */
+  quickFilters: readonly FilterConfig[];
+  /** @deprecated Use `filters` with `placement: 'advanced'`. */
+  advancedFilters?: readonly AdvancedFilterConfig[];
+  renderers?: never;
+};
+
+type UnifiedFilterBarProps<Config> = {
+  /** Unified quick/advanced API. Keep primary status tabs in `StatusTabs`. */
+  filters: readonly Config[];
+  quickFilters?: never;
+  advancedFilters?: never;
+};
+
+export type FilterBarProps<Registry extends FilterRendererRegistry = Record<never, never>> =
+  FilterBarCommonProps & (
+    | (UnifiedFilterBarProps<BuiltInFilterConfig> & { renderers?: Registry })
+    | (UnifiedFilterBarProps<ListFilterConfig<NoInfer<Registry>>> & { renderers: Registry })
+    | LegacyFilterBarProps
+  );
+
+type FilterBarImplementationProps = FilterBarCommonProps & (
+  | (UnifiedFilterBarProps<BuiltInFilterConfig | CustomFilterConfigBase> & {
+      renderers?: FilterRendererRegistry;
+    })
+  | LegacyFilterBarProps
 );
+
+type QuickFilter = FilterConfig | CustomFilterConfigBase;
+type AdvancedFilter = AdvancedFilterConfig | CustomFilterConfigBase;
+
+function isCustomFilter(filter: FilterConfig | AdvancedFilter) {
+  return 'type' in filter && filter.type === 'custom';
+}
+
+function getFilterValueKeys(filter: AdvancedFilter): readonly string[] {
+  if (isCustomFilter(filter)) return filter.valueKeys ?? [filter.key];
+  if (isDateRange(filter)) return [filter.startKey, filter.endKey];
+  return [filter.key];
+}
+
+function getFilterRenderer(
+  renderers: FilterRendererRegistry | undefined,
+  key: string,
+) {
+  if (!renderers || !Object.prototype.hasOwnProperty.call(renderers, key)) return undefined;
+  // The public props tie this key to its component's props. The dynamic lookup erases that pair.
+  return renderers[key] as React.ComponentType<{ filter: FilterRendererContext }>;
+}
 
 export interface FilterBarRef {
   openAdvanced: () => void;
@@ -231,7 +312,7 @@ export { SAVE_FLAG_PREFIX as FILTER_SAVE_FLAG_PREFIX };
 const STORAGE_PREFIX = 'sunxu_filter_';
 const SAVE_FLAG_PREFIX = 'sunxu_filter_save_';
 
-export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function FilterBar(
+const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementationProps>(function FilterBar(
   props,
   ref,
 ) {
@@ -250,50 +331,35 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
     onHydrated,
     onResetAll,
     onStorageError,
+    renderers,
   } = props;
   const unifiedFilters = props.filters;
   const legacyQuickFilters = props.quickFilters;
   const legacyAdvancedFilters = props.advancedFilters;
-  const quickFilters = useMemo<FilterConfig[]>(() => {
+  const quickFilters = useMemo<QuickFilter[]>(() => {
     if (!unifiedFilters) return [...(legacyQuickFilters ?? [])];
-    return unifiedFilters
-      .filter(
-        (filter): filter is QuickOptionFilterConfig =>
-          filter.placement === 'quick' && (filter.type === undefined || filter.type === 'option'),
-      )
-      .map(({ key, label, options, includeAllOption, persist }) => ({
-        key,
-        label,
-        options: [...options],
-        includeAllOption,
-        persist,
-      }));
+    return unifiedFilters.filter(
+      (filter): filter is QuickOptionFilterConfig | CustomFilterConfigBase =>
+        filter.placement === 'quick',
+    );
   }, [legacyQuickFilters, unifiedFilters]);
-  const advancedFilters = useMemo<AdvancedFilterConfig[]>(() => {
+  const advancedFilters = useMemo<AdvancedFilter[]>(() => {
     if (!unifiedFilters) return [...(legacyAdvancedFilters ?? [])];
-    return unifiedFilters
-      .filter((filter) => filter.placement === 'advanced')
-      .map((filter): AdvancedFilterConfig => {
-        if (filter.type && filter.type !== 'option') return filter;
-        return {
-          key: filter.key,
-          label: filter.label,
-          options: [...filter.options],
-          persist: filter.persist,
-        };
-      });
+    return unifiedFilters.filter((filter) => filter.placement === 'advanced');
   }, [legacyAdvancedFilters, unifiedFilters]);
   const { colors } = useTheme();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [advancedVisible, setAdvancedVisible] = useState(false);
-  const [saveEnabled, setSaveEnabled] = useState(false);
-  const [localAdvanced, setLocalAdvanced] = useState<Record<string, string | undefined>>({});
+  const [savePreference, setSavePreference] = useState<{ key: string; enabled: boolean }>();
+  const savePreferenceReady = savePreference !== undefined && savePreference.key === storageKey;
+  const saveEnabled = savePreferenceReady && savePreference.enabled;
+  const [localAdvanced, setLocalAdvanced] = useState<FilterValues>({});
   const quickRowRef = useRef<View>(null);
   const [dropdownTop, setDropdownTop] = useState(140);
   const advancedDateRangeInvalid = useMemo(
     () =>
       advancedFilters.some((filter) => {
-        if (!isDateRange(filter)) return false;
+        if (isCustomFilter(filter) || !isDateRange(filter)) return false;
         const start = localAdvanced[filter.startKey];
         const end = localAdvanced[filter.endKey];
         return Boolean((start && !end) || (!start && end) || (start && end && start > end));
@@ -301,84 +367,39 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
     [advancedFilters, localAdvanced],
   );
 
-  // 构建所有选项型筛选的 options 索引，用于验证失效值
-  const allOptionSets = useMemo(() => {
-    const map = new Map<string, Set<string>>();
-    for (const f of quickFilters) {
-      map.set(f.key, new Set(f.options.map((o) => o.value)));
-    }
-    if (advancedFilters) {
-      for (const f of advancedFilters) {
-        if (!isDateRange(f) && !isTextFilter(f)) {
-          map.set(f.key, new Set(f.options.map((o) => o.value)));
-        }
+  const advancedValueKeys = useMemo(
+    () => new Set([
+      ...advancedExtraKeys,
+      ...advancedFilters.flatMap(getFilterValueKeys),
+    ]),
+    [advancedExtraKeys, advancedFilters],
+  );
+
+  const { persistableKeys, optionSets } = useMemo(() => {
+    const persistableKeys = new Set<string>();
+    const excludedKeys = new Set<string>();
+    const optionSets = new Map<string, Set<string>>();
+    for (const filter of [...quickFilters, ...advancedFilters]) {
+      const excluded = filter.persist === false ||
+        (isCustomFilter(filter) && !getFilterRenderer(renderers, filter.rendererKey));
+      for (const key of getFilterValueKeys(filter)) {
+        (excluded ? excludedKeys : persistableKeys).add(key);
+      }
+      if ('options' in filter) {
+        optionSets.set(filter.key, new Set(filter.options.map((option) => option.value)));
       }
     }
-    return map;
-  }, [quickFilters, advancedFilters]);
-
-  // 构建允许恢复/持久化的 key 集合，避免旧版本残留筛选在当前页面中“隐身生效”
-  const persistableKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const f of quickFilters) {
-      if (f.persist !== false) keys.add(f.key);
-    }
-    if (advancedFilters) {
-      for (const f of advancedFilters) {
-        if (f.persist === false) continue;
-        if (isDateRange(f)) {
-          keys.add(f.startKey);
-          keys.add(f.endKey);
-        } else {
-          keys.add(f.key);
-        }
-      }
-    }
-    return keys;
-  }, [quickFilters, advancedFilters]);
-
-  // 构建不参与持久化的 key 集合（只看 persist: false）
-  const nonPersistKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const f of quickFilters) {
-      if (f.persist === false) keys.add(f.key);
-    }
-    if (advancedFilters) {
-      for (const f of advancedFilters) {
-        if (f.persist === false) {
-          if (isDateRange(f)) {
-            keys.add(f.startKey);
-            keys.add(f.endKey);
-          } else {
-            keys.add(f.key);
-          }
-        }
-      }
-    }
-    return keys;
-  }, [quickFilters, advancedFilters]);
-
-  // 文本输入型高级筛选的 key：自动并入暂存/应用/计数，业务无需再维护 advancedExtraKeys
-  const textFilterKeys = useMemo(
-    () => (advancedFilters ?? []).filter(isTextFilter).map((f) => f.key),
-    [advancedFilters],
-  );
-  const allExtraKeys = useMemo(
-    () => [...advancedExtraKeys, ...textFilterKeys],
-    [advancedExtraKeys, textFilterKeys],
-  );
-  const allExtraActiveKeys = useMemo(
-    () => [...advancedExtraActiveKeys, ...textFilterKeys],
-    [advancedExtraActiveKeys, textFilterKeys],
-  );
+    for (const key of excludedKeys) persistableKeys.delete(key);
+    return { persistableKeys, optionSets };
+  }, [quickFilters, advancedFilters, renderers]);
 
   // 用 ref 持有最新值，避免恢复 effect 因函数/对象引用变化而重复执行
-  const allOptionSetsRef = useRef(allOptionSets);
-  allOptionSetsRef.current = allOptionSets;
+  const allOptionSetsRef = useRef(optionSets);
+  allOptionSetsRef.current = optionSets;
   const persistableKeysRef = useRef(persistableKeys);
   persistableKeysRef.current = persistableKeys;
-  const nonPersistKeysRef = useRef(nonPersistKeys);
-  nonPersistKeysRef.current = nonPersistKeys;
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onSaveEnabledChangeRef = useRef(onSaveEnabledChange);
@@ -401,6 +422,10 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
       console.error('[Sunxu FilterBar] onStorageError callback failed.', callbackError);
     }
   }, []);
+  const storageWrites = useRef(Promise.resolve());
+  const queueStorageWrite = useCallback((write: () => Promise<void>) => {
+    storageWrites.current = storageWrites.current.then(write).catch(reportStorageError);
+  }, [reportStorageError]);
 
   // 加载保存的筛选（含失效值验证）
   useEffect(() => {
@@ -408,71 +433,71 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
       onHydratedRef.current?.();
       return;
     }
+    let cancelled = false;
     (async () => {
       try {
+        await storageWrites.current;
+        if (cancelled) return;
         const [saved, flag] = await Promise.all([
           AsyncStorage.getItem(STORAGE_PREFIX + storageKey),
           AsyncStorage.getItem(SAVE_FLAG_PREFIX + storageKey),
         ]);
+        if (cancelled) return;
         const shouldSave = flag === '1';
-        setSaveEnabled(shouldSave);
+        setSavePreference({ key: storageKey, enabled: shouldSave });
         onSaveEnabledChangeRef.current?.(shouldSave);
         if (shouldSave && saved) {
           try {
-            const parsed = JSON.parse(saved) as Record<string, string>;
-            // 验证：排除不持久化的字段 + 选项型筛选检查失效值
-            const validated: Record<string, string> = {};
-            for (const [key, value] of Object.entries(parsed)) {
-              // 跳过不参与持久化的字段（如日期范围）
-              if (nonPersistKeysRef.current.has(key)) continue;
-              // 丢弃当前页面配置中不存在的旧筛选 key，避免隐藏筛选继续生效
-              if (!persistableKeysRef.current.has(key)) continue;
-              const optionSet = allOptionSetsRef.current.get(key);
-              if (optionSet) {
-                // 选项型筛选：值必须存在于当前选项中
-                if (optionSet.has(value)) {
-                  validated[key] = value;
-                }
-              } else {
-                // 其他类型：保留原值
-                validated[key] = value;
-              }
+            const parsed: unknown = JSON.parse(saved);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              throw new Error('Invalid saved filter values.');
             }
-            onChangeRef.current(validated);
+            const keys = persistableKeysRef.current;
+            const retained = Object.entries(valuesRef.current).filter(([key]) => !keys.has(key));
+            const restored = Object.entries(parsed as Record<string, unknown>).filter(
+              (entry): entry is [string, string] => {
+                const [key, value] = entry;
+                return typeof value === 'string' && keys.has(key) &&
+                  (allOptionSetsRef.current.get(key)?.has(value) ?? true);
+              },
+            );
+            onChangeRef.current(Object.fromEntries([...retained, ...restored]));
           } catch (error) {
             reportStorageError(error);
           }
         }
       } catch (error) {
-        reportStorageError(error);
+        if (!cancelled) {
+          setSavePreference({ key: storageKey, enabled: false });
+          reportStorageError(error);
+        }
       } finally {
-        onHydratedRef.current?.();
+        if (!cancelled) onHydratedRef.current?.();
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [reportStorageError, storageKey]);
 
-  // 保存筛选值（自动排除 nonPersistKeys 中的字段）
+  const serializeFilterValues = useCallback((vals: FilterValues) => JSON.stringify(
+    Object.fromEntries(Object.entries(vals).filter(([key, value]) => value && persistableKeys.has(key))),
+  ), [persistableKeys]);
+
   const persistValues = useCallback(
-    async (vals: Record<string, string | undefined>, force = false) => {
-      if (!storageKey || (!saveEnabled && !force)) return;
-      const cleaned: Record<string, string> = {};
-      for (const [k, v] of Object.entries(vals)) {
-        if (v && !nonPersistKeys.has(k)) cleaned[k] = v;
-      }
-      try {
-        await AsyncStorage.setItem(STORAGE_PREFIX + storageKey, JSON.stringify(cleaned));
-      } catch (error) {
-        reportStorageError(error);
-      }
+    (vals: FilterValues) => {
+      if (!storageKey || !saveEnabled) return;
+      const snapshot = serializeFilterValues(vals);
+      queueStorageWrite(() => AsyncStorage.setItem(STORAGE_PREFIX + storageKey, snapshot));
     },
-    [storageKey, saveEnabled, nonPersistKeys, reportStorageError],
+    [storageKey, saveEnabled, queueStorageWrite, serializeFilterValues],
   );
 
   // 快捷筛选点击
   const handleQuickSelect = useCallback(
-    (key: string, value: string) => {
-      const filter = quickFilters.find((item) => item.key === key);
-      const canClear = filter?.includeAllOption !== false;
+    (filter: FilterConfig, value: string) => {
+      const { key } = filter;
+      const canClear = filter.includeAllOption !== false;
       const newValues = {
         ...values,
         [key]: values[key] === value && canClear ? undefined : value,
@@ -481,45 +506,20 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
       persistValues(newValues);
       setActiveDropdown(null);
     },
-    [quickFilters, values, onChange, persistValues],
+    [values, onChange, persistValues],
   );
 
   // 高级筛选
   const openAdvanced = useCallback(() => {
-    const advVals: Record<string, string | undefined> = {};
-    advancedFilters.forEach((f) => {
-      if (isDateRange(f)) {
-        advVals[f.startKey] = values[f.startKey];
-        advVals[f.endKey] = values[f.endKey];
-      } else {
-        advVals[f.key] = values[f.key];
-      }
-    });
-    for (const key of allExtraKeys) {
-      advVals[key] = values[key];
-    }
+    const advVals = Object.fromEntries([...advancedValueKeys].map((key) => [key, values[key]]));
     setLocalAdvanced(advVals);
     setAdvancedVisible(true);
-  }, [allExtraKeys, advancedFilters, values]);
+  }, [advancedValueKeys, values]);
 
   const handleAdvancedApply = useCallback(() => {
     if (advancedDateRangeInvalid) return;
     const newValues = { ...values };
-    advancedFilters.forEach((f) => {
-      if (isDateRange(f)) {
-        const sv = localAdvanced[f.startKey];
-        const ev = localAdvanced[f.endKey];
-        if (sv) newValues[f.startKey] = sv;
-        else delete newValues[f.startKey];
-        if (ev) newValues[f.endKey] = ev;
-        else delete newValues[f.endKey];
-      } else {
-        const v = localAdvanced[f.key];
-        if (v) newValues[f.key] = v;
-        else delete newValues[f.key];
-      }
-    });
-    for (const key of allExtraKeys) {
+    for (const key of advancedValueKeys) {
       const value = localAdvanced[key];
       if (value) newValues[key] = value;
       else delete newValues[key];
@@ -528,10 +528,9 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
     persistValues(newValues);
     setAdvancedVisible(false);
   }, [
-    allExtraKeys,
+    advancedValueKeys,
     values,
     localAdvanced,
-    advancedFilters,
     onChange,
     persistValues,
     advancedDateRangeInvalid,
@@ -543,29 +542,31 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
   }, [onResetAll]);
 
   const handleSaveToggle = useCallback(
-    async (enabled: boolean) => {
-      setSaveEnabled(enabled);
+    (enabled: boolean) => {
+      if (!storageKey) return;
+      setSavePreference({ key: storageKey, enabled });
       onSaveEnabledChange?.(enabled);
-      if (storageKey) {
-        try {
-          await AsyncStorage.setItem(SAVE_FLAG_PREFIX + storageKey, enabled ? '1' : '0');
-          if (!enabled) {
-            await AsyncStorage.removeItem(STORAGE_PREFIX + storageKey);
-          } else {
-            await persistValues(values, true);
-          }
-        } catch (error) {
-          reportStorageError(error);
+      const snapshot = enabled ? serializeFilterValues(values) : undefined;
+      queueStorageWrite(async () => {
+        if (snapshot !== undefined) {
+          await AsyncStorage.multiSet([
+            [SAVE_FLAG_PREFIX + storageKey, '1'],
+            [STORAGE_PREFIX + storageKey, snapshot],
+          ]);
+        } else {
+          await AsyncStorage.setItem(SAVE_FLAG_PREFIX + storageKey, '0');
+          await AsyncStorage.removeItem(STORAGE_PREFIX + storageKey);
         }
-      }
+      });
     },
-    [storageKey, values, persistValues, onSaveEnabledChange, reportStorageError],
+    [storageKey, values, onSaveEnabledChange, queueStorageWrite, serializeFilterValues],
   );
 
   const advancedActiveCount =
-    advancedFilters.filter((f) =>
-      isDateRange(f) ? values[f.startKey] || values[f.endKey] : values[f.key],
-    ).length + allExtraActiveKeys.filter((key) => values[key]).length;
+    advancedFilters.filter((filter) => getFilterValueKeys(filter).some((key) => values[key])).length +
+    [...new Set(advancedExtraActiveKeys)].filter((key) =>
+      values[key] && !advancedFilters.some((filter) => getFilterValueKeys(filter).includes(key)),
+    ).length;
 
   useImperativeHandle(ref, () => ({ openAdvanced, isSaveEnabled: () => saveEnabled }), [
     openAdvanced,
@@ -573,6 +574,40 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
   ]);
 
   const quickRowHeight = FILTER_ROW_TOUCH_TARGET;
+
+  const renderCustomFilter = (filter: CustomFilterConfigBase) => {
+    const Renderer = getFilterRenderer(renderers, filter.rendererKey);
+    if (!Renderer) {
+      return (
+        <Text style={{ color: colors.textSecondary }} accessibilityRole="alert">
+          {filter.placement === 'quick' ? `${filter.label}暂不可用` : '暂不可用'}
+        </Text>
+      );
+    }
+    const keys = getFilterValueKeys(filter);
+    const isQuick = filter.placement === 'quick';
+    const source = isQuick ? values : localAdvanced;
+    const context: FilterRendererContext = {
+      label: filter.label,
+      placement: filter.placement,
+      values: Object.fromEntries(keys.map((key) => [key, source[key]])),
+      setValues: (patch) => {
+        const entries = Object.entries(patch).filter(([key, value]) =>
+          keys.includes(key) && (value === undefined || typeof value === 'string'),
+        );
+        if (entries.length === 0) return;
+        const changes = Object.fromEntries(entries);
+        if (isQuick) {
+          const next = { ...valuesRef.current, ...changes };
+          onChangeRef.current(next);
+          persistValues(next);
+        } else {
+          setLocalAdvanced((current) => ({ ...current, ...changes }));
+        }
+      },
+    };
+    return <Renderer {...filter.props} filter={context} />;
+  };
 
   return (
     <>
@@ -607,6 +642,9 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
             {leadingExtra}
 
             {quickFilters.map((filter) => {
+              if (isCustomFilter(filter)) {
+                return <React.Fragment key={filter.key}>{renderCustomFilter(filter)}</React.Fragment>;
+              }
               const selected = values[filter.key];
               const selectedLabel = filter.options.find((o) => o.value === selected)?.label;
               const isOpen = activeDropdown === filter.key;
@@ -663,7 +701,7 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
             >
               {(() => {
                 const filter = quickFilters.find((f) => f.key === activeDropdown);
-                if (!filter) return null;
+                if (!filter || isCustomFilter(filter)) return null;
                 return (
                   <ScrollView
                     style={styles.dropdownContent}
@@ -703,7 +741,7 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
                           style={[styles.dropdownItem, { borderBottomColor: colors.border }]}
                           accessibilityRole="radio"
                           accessibilityState={{ selected: isSel }}
-                          onPress={() => handleQuickSelect(filter.key, opt.value)}
+                          onPress={() => handleQuickSelect(filter, opt.value)}
                         >
                           <Text
                             style={[
@@ -743,6 +781,7 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
                 <SwitchControl
                   value={saveEnabled}
                   onValueChange={handleSaveToggle}
+                  disabled={!savePreferenceReady}
                   accessibilityLabel="记住筛选条件"
                   accessibilityHint="开启后，下次进入页面自动应用已保存的筛选条件"
                 />
@@ -782,7 +821,7 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
             ]}
           >
             <Text style={[styles.advLabel, { color: colors.text }]}>{filter.label}</Text>
-            {isDateRange(filter) ? (
+            {isCustomFilter(filter) ? renderCustomFilter(filter) : isDateRange(filter) ? (
               <View style={styles.dateRangeGroup}>
                 <View style={styles.dateRangeRow}>
                   <DatePickerField
@@ -876,6 +915,11 @@ export const FilterBar = React.forwardRef<FilterBarRef, FilterBarProps>(function
     </>
   );
 });
+
+// forwardRef retains the runtime ref API, but does not carry the registry generic.
+export const FilterBar = ForwardedFilterBar as <
+  Registry extends FilterRendererRegistry = Record<never, never>,
+>(props: FilterBarProps<Registry> & React.RefAttributes<FilterBarRef>) => React.ReactNode;
 
 const styles = StyleSheet.create({
   // --- 快捷筛选行 ---
