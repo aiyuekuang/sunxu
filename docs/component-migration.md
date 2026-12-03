@@ -1,5 +1,49 @@
 # 组件盘点与精选规范
 
+## ListFilterToolbar 列表筛选工具栏
+
+`sunxu` 和 `sunxu/core` 导出 `ListFilterToolbar`。将它放进 `ListScreenContainer.toolbar`，搜索行右侧依次显示可选排序和已有高级条件的筛选按钮。快捷条件单行横滑，`statusTabs` 提供独立结果分段时显示在快捷行下方。搜索输入、图标、选中态和面板沿用共享组件的主题令牌与触控和读屏契约。Tel 通话记录既有布局将排序放在搜索行，属于与通用 App 默认排序位置不同的宿主选择。
+
+- `search` 绑定搜索值与变更回调，按实际检索范围设置占位文案和读屏名称。
+- `sort` 可提供当前排序的读屏文案 `label` 与 `onPress`，排序选项、当前值与 `ListSortSheet` 由宿主管理。
+- `filter` 绑定现有 `FilterBar` 的 `filters`、`values`、`onChange` 和可选注册表。简单分类使用快捷单选项。复杂筛选可通过类型化 `rendererKey` 接入。高级条件的已应用计数、草稿和面板仍由同一个 `FilterBar` 管理。
+- `statusTabs` 绑定现有 `StatusTabs` 的选项、选中键和变更事件。可叠加使用的快捷条件和结果状态保持各自的值。请求、权限、默认值与重置时的业务联动由宿主负责。
+
+```tsx
+import { useState } from 'react';
+import { ListFilterToolbar, type ListFilterConfig } from 'sunxu/core';
+
+const filters = [
+  {
+    type: 'option',
+    placement: 'quick',
+    key: 'customerType',
+    label: '客户类型',
+    clearOnReselect: false,
+    options: [
+      { value: 'personal', label: '个人客户' },
+      { value: 'company', label: '企业客户' },
+    ],
+  },
+] satisfies readonly ListFilterConfig[];
+
+export function CustomerFilters() {
+  const [keyword, setKeyword] = useState('');
+  const [values, setValues] = useState<Record<string, string | undefined>>({});
+
+  return (
+    <ListFilterToolbar
+      search={{ value: keyword, onChangeText: setKeyword, placeholder: '搜索客户名称' }}
+      filter={{ filters, values, onChange: setValues }}
+    />
+  );
+}
+```
+
+`customerType` 未设置时对应「全部」，选择个人或企业后由 `onChange` 返回选中值，重新打开快捷项时回填当前选择。`clearOnReselect: false` 保留当前值，点击「全部」才恢复未筛选范围。Catalog「列表」页演示分类、关键词、按客户编码切换排序方向、地区筛选与结果状态。
+
+Catalog Web 在 390×844 和 320×740 视口验证了类型选择、清空、回填、重复选择、高级条件应用与重置和排序。320px 下输入、清除、排序和高级筛选的实测宽度为 82、48、44、44px，同行且互不覆盖。原生设备渲染与交互为 `UNVERIFIED`。
+
 ## 2026-12-03 SearchBar 长占位文案自适应
 
 - `SearchBarProps.placeholderAutoFit` 是可选开关，默认 `false`。启用后，占位文案根据输入区的实际宽度缩小字号并保持单行；用户输入仍使用原有字号和字体缩放设置。

@@ -38,6 +38,7 @@ import {
   LoadingView,
   ListBulkActionBar,
   ListCard,
+  ListFilterToolbar,
   ListScreenContainer,
   MetricCard,
   PickerField,
@@ -69,7 +70,10 @@ import {
   type PickerOption,
   type TreePickerNode,
   type ListFilterConfig,
+  type ListSortOption,
+  type ListSortValue,
   type TabItem,
+  getSortSummary,
   useTheme,
 } from 'sunxu';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
@@ -105,16 +109,45 @@ const screenTabs: { key: ScreenKey; label: string }[] = [
 ];
 
 const customerTabs: TabItem<CustomerStatus>[] = [
-  { key: 'all', label: '全部', count: 24 },
-  { key: 'active', label: '合作中', count: 18 },
-  { key: 'paused', label: '已暂停', count: 6 },
+  { key: 'all', label: '全部状态' },
+  { key: 'active', label: '合作中' },
+  { key: 'paused', label: '已暂停' },
 ];
 
 const customers = [
-  { code: 'CUS-2026-0184', name: '青禾精密制造', contact: '林经理 · 138 0000 1840', status: '合作中' },
-  { code: 'CUS-2026-0167', name: '澄海工业设备', contact: '陈女士 · 138 0000 1670', status: '合作中' },
-  { code: 'CUS-2026-0122', name: '原点科技', contact: '周先生 · 138 0000 1220', status: '待确认' },
+  { code: 'CUS-2026-0184', name: '青禾精密制造', contact: '林经理 · 138 0000 1840', status: '合作中', type: 'company', region: 'east' },
+  { code: 'CUS-2026-0167', name: '陈宁', contact: '陈女士 · 138 0000 1670', status: '合作中', type: 'personal', region: 'south' },
+  { code: 'CUS-2026-0122', name: '原点科技', contact: '周先生 · 138 0000 1220', status: '已暂停', type: 'company', region: 'east' },
 ];
+
+const customerListFilters = [
+  {
+    type: 'option',
+    placement: 'quick',
+    key: 'customerType',
+    label: '客户类型',
+    clearOnReselect: false,
+    options: [
+      { label: '个人客户', value: 'personal' },
+      { label: '企业客户', value: 'company' },
+    ],
+  },
+  {
+    type: 'option',
+    placement: 'advanced',
+    key: 'region',
+    label: '地区',
+    options: [
+      { label: '华东', value: 'east' },
+      { label: '华南', value: 'south' },
+    ],
+  },
+] satisfies readonly ListFilterConfig[];
+
+const customerSortOptions: ListSortOption[] = [
+  { key: 'code', label: '客户编码', defaultDir: 'DESC' },
+];
+const defaultCustomerSort: ListSortValue = { orderBy: 'code', orderDir: 'DESC' };
 
 function CatalogErrorExample({ failed }: { failed: boolean }) {
   if (failed) throw new Error('Sunxu 错误边界演示');
@@ -1578,6 +1611,8 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
   const [screen, setScreen] = useState<ScreenKey>('list');
   const [customerStatus, setCustomerStatus] = useState<CustomerStatus>('all');
   const [keyword, setKeyword] = useState('');
+  const [customerFilterValues, setCustomerFilterValues] = useState<Record<string, string | undefined>>({});
+  const [customerSort, setCustomerSort] = useState(defaultCustomerSort);
   const [customerSelectionMode, setCustomerSelectionMode] = useState(false);
   const [selectedCustomerCodes, setSelectedCustomerCodes] = useState<string[]>([]);
   const [detailActionFeedback, setDetailActionFeedback] = useState('');
@@ -1686,12 +1721,20 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
     return <VisualExamples onBack={() => setScreen('list')} footer={<ExampleTabs current={screen} onChange={setScreen} />} />;
   }
 
-  const visibleCustomers = customers.filter((item) => {
-    const matchesStatus =
-      customerStatus === 'all' ||
-      (customerStatus === 'active' ? item.status === '合作中' : item.status !== '合作中');
-    return matchesStatus && `${item.name} ${item.code}`.toLowerCase().includes(keyword.toLowerCase());
-  });
+  const normalizedKeyword = keyword.trim().toLowerCase();
+  const matchingCustomers = customers.filter((item) => (
+    (!customerFilterValues.customerType || item.type === customerFilterValues.customerType) &&
+    (!customerFilterValues.region || item.region === customerFilterValues.region) &&
+    `${item.name} ${item.code}`.toLowerCase().includes(normalizedKeyword)
+  ));
+  const matchesStatus = (item: (typeof customers)[number], status: CustomerStatus) => (
+    status === 'all' || item.status === (status === 'active' ? '合作中' : '已暂停')
+  );
+  const visibleCustomers = matchingCustomers
+    .filter((item) => matchesStatus(item, customerStatus))
+    .sort((left, right) => customerSort.orderDir === 'ASC'
+      ? left.code.localeCompare(right.code)
+      : right.code.localeCompare(left.code));
 
   return (
     <ListScreenContainer
@@ -1700,22 +1743,35 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
         { id: 'create-customer', label: '新增客户', icon: 'add-outline', onPress: () => setScreen('form') },
       ]}
       toolbar={
-        <View style={styles.listToolbar}>
-          <View style={styles.listSearchRow}>
-            <View style={styles.listSearchInput}>
-              <SearchBar
-                value={keyword}
-                onChangeText={(value) => {
-                  setKeyword(value);
-                  setSelectedCustomerCodes([]);
-                }}
-                placeholder="搜索客户名称或编码"
-              />
-            </View>
-            {!customerSelectionMode ? (
+        <ListFilterToolbar
+          search={{
+            value: keyword,
+            onChangeText: (value) => {
+              setKeyword(value);
+              setSelectedCustomerCodes([]);
+            },
+            placeholder: '搜索客户名称或编码',
+          }}
+          sort={{
+            label: getSortSummary(customerSortOptions, customerSort),
+            onPress: () => {
+              setCustomerSort((current) => ({
+                ...current,
+                orderDir: current.orderDir === 'DESC' ? 'ASC' : 'DESC',
+              }));
+            },
+          }}
+          filter={{
+            filters: customerListFilters,
+            values: customerFilterValues,
+            onChange: (values) => {
+              setCustomerFilterValues(values);
+              setSelectedCustomerCodes([]);
+            },
+            extra: !customerSelectionMode ? (
               <ActionButton
                 variant="outlined"
-                size="md"
+                size="sm"
                 accessibilityLabel="进入批量选择模式"
                 onPress={() => {
                   setSelectedCustomerCodes([]);
@@ -1724,20 +1780,21 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
               >
                 选择
               </ActionButton>
-            ) : null}
-          </View>
-          <StatusTabs
-            tabs={customerTabs}
-            activeKey={customerStatus}
-            onChange={(value) => {
+            ) : undefined,
+          }}
+          statusTabs={{
+            tabs: customerTabs.map((tab) => ({
+              ...tab,
+              count: matchingCustomers.filter((item) => matchesStatus(item, tab.key)).length,
+            })),
+            activeKey: customerStatus,
+            onChange: (value) => {
               setCustomerStatus(value);
               setSelectedCustomerCodes([]);
-            }}
-            variant="underline"
-            density="compact"
-            countBadge
-          />
-        </View>
+            },
+            countBadge: true,
+          }}
+        />
       }
       selectionToolbar={customerSelectionMode ? (
         <ListBulkActionBar
@@ -1769,6 +1826,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
       footer={<ExampleTabs current={screen} onChange={setScreen} />}
     >
       <ScrollView contentContainerStyle={styles.customerList} showsVerticalScrollIndicator={false}>
+        {visibleCustomers.length === 0 && <EmptyState title="没有匹配的客户" />}
         {visibleCustomers.map((customer) => (
           <ListCard
             key={customer.code}
@@ -1825,9 +1883,6 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  listToolbar: { gap: 4 },
-  listSearchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  listSearchInput: { flex: 1, minWidth: 0 },
   customerList: { paddingHorizontal: Spacing.base, paddingVertical: Spacing.md, gap: 10 },
   exampleTabs: { flexDirection: 'row', justifyContent: 'space-around' },
   exampleTab: { minWidth: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

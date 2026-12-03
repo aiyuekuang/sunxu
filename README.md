@@ -29,6 +29,8 @@ export function ExampleApp() {
 
 `ListScreenContainer` 将搜索/筛选工具栏放在其控制的结果区紧邻位置；`FormPage` 自动处理键盘滚动，返回行为通过 `onBack` 传入；`DetailScreenContainer` 提供可滚动内容和固定页头/底部操作区；`ScreenContainer` 用于按插槽组合其他页面骨架。
 
+`ListFilterToolbar` 可放进 `ListScreenContainer.toolbar`。它组合搜索、搜索框末端的排序与高级筛选、单行快捷条件和可选的结果状态 Tab。Catalog 的「列表」页可操作客户类型、排序、地区筛选和结果状态。值、选项、权限和列表查询由宿主提供。详见[列表筛选工具栏契约](https://github.com/aiyuekuang/sunxu/blob/main/docs/component-migration.md#listfiltertoolbar-列表筛选工具栏)。
+
 `FormSchemaView` 按类型化 schema 组合文本、数字、日期、选择、开关、树、实体和附件等共享字段。Catalog 的「表单」页可预览，值、候选数据和提交由宿主传入。接入方式见[表单字段注册](https://github.com/aiyuekuang/sunxu/blob/main/docs/component-migration.md#2026-12-04-formschemaview-标准字段注册)。
 
 列表存在可用批量动作时，在现有 `toolbar` 放“选择”入口；进入选择模式后用 `selectionToolbar={<ListBulkActionBar ... />}` 把范围、全选、主要动作和退出入口放在结果前。`ListCard.selection` 在卡片侧边提供独立复选控件，卡片内容仍可打开详情。默认选择范围是当前页；只有宿主支持查询级选择时才显示“选择全部筛选结果”。选择 ID、权限、请求、确认和结果处理归宿主。完整的范围、空间和无障碍契约见[组件迁移规范](https://github.com/aiyuekuang/sunxu/blob/main/docs/component-migration.md#listscreencontainer-列表批量选择契约)。

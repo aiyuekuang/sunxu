@@ -31,7 +31,7 @@ Sunxu 归一并持续完善可跨业务复用的界面功能、交互状态、�
 | 场景 | MUST 使用 | 不得另行实现 |
 |---|---|---|
 | 用户可见文字 | `AppText` | 绕过共享字体缩放和文字 token，直接使用 React Native `Text` |
-| 列表页面 | 一个结果集使用一个 `ListScreenContainer` 作为结构根；搜索、状态/筛选工具放进紧邻结果的 `toolbar`，按职责组合 `SearchBar`、`FilterBar`、`StatusTabs`，记录内容复用 `ListCard`；仅在存在可用批量动作时提供选择入口，并在多选态组合 `ListBulkActionBar` 与 `ListCard.selection`；对应业务组件声明 `@sunxu-use` | 为“只有 Tab”“Tab + 树”“Tab + 树 + 视图”等排列分别造页面/组件；把同一条件重复放进 Tab、筛选器和已保存视图；把列表批量动作塞进详情页头或全屏固定底栏 |
+| 列表页面 | 一个结果集使用一个 `ListScreenContainer` 作为结构根；搜索、状态/筛选工具放进紧邻结果的 `toolbar`；搜索行包含排序和高级筛选时复用 `ListFilterToolbar`，其他布局可按职责组合 `SearchBar`、`FilterBar`、`StatusTabs`；记录内容复用 `ListCard`；仅在存在可用批量动作时提供选择入口，并在多选态组合 `ListBulkActionBar` 与 `ListCard.selection`；对应业务组件声明 `@sunxu-use` | 为“只有 Tab”“Tab + 树”“Tab + 树 + 视图”等排列分别造页面/组件；把同一条件重复放进 Tab、筛选器和已保存视图；把列表批量动作塞进详情页头或全屏固定底栏 |
 | 标准表单页 | `FormScreenContainer` 或 `FormPage`；字段使用 `FormField` 或对应的专用字段组件，相关字段用 `FormSection` 分组。结构可复用时用 `FormSchemaView` 组合标准字段；字段容器声明 `@sunxu-use form-field` | 自绘通用字段、重复实现键盘感知滚动和页面骨架 |
 | 详情页 | `DetailScreenContainer`；记录结果可复用 `DetailCard`、`ListCard` 等匹配语义的组件 | 重做通用页头、安全区和固定操作区 |
 | 短时提示或轻量确认 | `CenteredModal` 使用 Sunxu 唯一 `ModalHeader`：左侧标题、右侧关闭“×”；流程操作放在固定 `footer` | 业务自绘居中遮罩/弹窗，或把流程按钮放进可滚动 children 或标题区域 |
@@ -53,13 +53,15 @@ Sunxu 原生端与 Sunxu Web 对同一列表共享业务维度和状态归属，
 | 业务维度 | 原生端组合规则 | 边界 |
 |---|---|---|
 | 页面/工作流导航 | 由宿主导航承载，不伪装成列表筛选 | 切换路由、权限归口或独立任务时，按页面导航处理 |
-| 同页结果范围或状态 | 当前结果集内的状态切换用 `StatusTabs`；分类/范围切换使用语义匹配的宿主控件，放在 `toolbar` | 不把状态专用控件硬套成路由导航，也不让同一维度同时出现在 Tab 与筛选条件 |
+| 同页结果范围或状态 | 当前结果集内的主要状态切换用 `StatusTabs`；需要与其他条件叠加的普通分类（如个人客户 / 企业客户）可配置为 `placement: 'quick'` 的单选项 | 路由导航由宿主负责，同一字段只配置一个入口 |
 | 独立目录、队列或层级 Facet | 简单选项优先用 `FilterBar` 的统一 `filters` 配置；确需树层级时用宿主已有的原生选择交互，并将受控选中值作为列表筛选条件 | Sunxu 当前没有通用的桌面式左侧树工作区；`TreePickerField` / `DrillDownTreePicker` 是选择器，不是列表侧栏或列表查询容器 |
 | 保存视图或结果呈现模式 | 仅组合当前宿主已经提供的业务能力；配置/快照与当前范围关联，用户选择和持久化由宿主管理 | Sunxu 当前没有通用 `SavedViewBar` 或列表模式切换器；`FilterBar.storageKey` 只持久化筛选值，不等于保存视图。不得为复用 Web 布局而新增 App 设置或业务流程 |
 | 关键词 | 一个列表只保留一个受控 `SearchBar`，放在 `toolbar`；关键词作为临时查询条件 | 不重复绘制同义搜索框，也不将关键词暗中并入已保存视图 |
 | 结果区 | 同一列表保持一个结果区；宿主按现有列表实现渲染卡片/行并负责滚动、刷新、分页和加载状态 | 改变结果呈现形式不应复制一套页头、搜索和筛选组合 |
 
 同一字段只定义一次，并由宿主按配置映射到一个职责入口；Sunxu 组件只负责对应控件的呈现和交互，不推断业务范围、权限、数据结构或请求。窄屏可以把层级 Facet 放入合适的选择面板，而 Web 使用左侧树或抽屉；呈现不同不改变业务含义，也不要求两端补齐并不存在的控件 API。
+
+`ListFilterToolbar` 是搜索行内放置排序和高级筛选的布局。Tel 通话记录已有此布局，客户管理和内部潜客可复用相同位置与入口。通用 App 默认将排序放在独立快捷行，采用该布局变体时在宿主项目契约记录位置差异。接入示例见 [列表筛选工具栏](./component-migration.md#listfiltertoolbar-列表筛选工具栏)。
 
 `FilterBar` 快捷筛选行依次呈现 `leadingControl`（如排序）、`leadingExtra`、schema 快捷项和 `extra`，空间不足时沿用单行横向滚动。常用 schema 条件优先排在 `filters` 前面。页面直接组合的前置和尾部控件分别使用 `leadingExtra` 和 `extra`。筛选行保留平台触控高度，筛选值、请求参数与业务规则由宿主管理。
 

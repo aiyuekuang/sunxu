@@ -47,6 +47,8 @@ export interface FilterConfig {
   options: FilterOption[];
   /** 是否在快捷下拉中显示“全部”选项，默认 true */
   includeAllOption?: boolean;
+  /** Set false when clearing the current selection requires choosing “全部”. */
+  clearOnReselect?: boolean;
   /** 是否参与筛选记忆，默认 true。设为 false 则该字段不会被保存/恢复 */
   persist?: boolean;
 }
@@ -101,6 +103,8 @@ export interface QuickOptionFilterConfig {
   options: FilterOption[];
   placement: 'quick';
   includeAllOption?: boolean;
+  /** Set false when clearing the current selection requires choosing “全部”. */
+  clearOnReselect?: boolean;
   /** 是否参与筛选记忆，默认 true。设为 false 则该字段不会被保存/恢复 */
   persist?: boolean;
 }
@@ -211,6 +215,11 @@ export interface AdvancedFilterExtraArgs {
   setValue: (key: string, value: string | undefined) => void;
 }
 
+interface FilterBarHeaderAction {
+  count: number;
+  onPress: () => void;
+}
+
 interface FilterBarCommonProps {
   /** 高级筛选面板中的业务自定义条件（如需搜索的物料、仓库等实体） */
   advancedExtra?: (args: AdvancedFilterExtraArgs) => React.ReactNode;
@@ -226,6 +235,8 @@ interface FilterBarCommonProps {
   storageKey?: string;
   /** 隐藏内联的高级筛选按钮（由外部通过 ref 触发） */
   hideAdvancedButton?: boolean;
+  /** Render the row above quick filters and place the shared advanced action there. */
+  renderHeader?: (advancedAction: FilterBarHeaderAction | undefined) => React.ReactNode;
   /** 额外筛选内容，渲染在快捷筛选行末尾（如 EntityFilterChip） */
   extra?: React.ReactNode;
   /** 行首控制项（如排序） */
@@ -324,6 +335,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     onChange,
     storageKey,
     hideAdvancedButton = false,
+    renderHeader,
     extra,
     leadingControl,
     leadingExtra,
@@ -497,6 +509,10 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
   const handleQuickSelect = useCallback(
     (filter: FilterConfig, value: string) => {
       const { key } = filter;
+      if (filter.clearOnReselect === false && values[key] === value) {
+        setActiveDropdown(null);
+        return;
+      }
       const canClear = filter.includeAllOption !== false;
       const newValues = {
         ...values,
@@ -567,6 +583,8 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     [...new Set(advancedExtraActiveKeys)].filter((key) =>
       values[key] && !advancedFilters.some((filter) => getFilterValueKeys(filter).includes(key)),
     ).length;
+  const hasAdvancedFilters = advancedFilters.length > 0 || Boolean(advancedExtra);
+  const showInlineAdvancedAction = hasAdvancedFilters && !hideAdvancedButton && !renderHeader;
 
   useImperativeHandle(ref, () => ({ openAdvanced, isSaveEnabled: () => saveEnabled }), [
     openAdvanced,
@@ -611,14 +629,15 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
 
   return (
     <>
-      {/* 快捷筛选行：仅在有可见内容时渲染。高级筛选按钮隐藏时由调用方提供入口，
-          不能只为 advancedFilters 存在就撑出一条空行 */}
+      {renderHeader?.(
+        hasAdvancedFilters ? { count: advancedActiveCount, onPress: openAdvanced } : undefined,
+      )}
       {(quickFilters.length > 0 ||
-        advancedExtra ||
+        (!renderHeader && advancedExtra) ||
         leadingControl ||
         leadingExtra ||
         extra ||
-        (!hideAdvancedButton && advancedFilters.length > 0)) && (
+        showInlineAdvancedAction) && (
         <View
           ref={quickRowRef}
           style={[styles.quickRow, { borderBottomColor: colors.border, height: quickRowHeight }]}
@@ -672,7 +691,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
             {extra}
           </ScrollView>
           {/* 高级筛选按钮固定在最右侧，仅保留无背景图标 */}
-          {!hideAdvancedButton && (advancedFilters.length > 0 || advancedExtra) && (
+          {showInlineAdvancedAction && (
             <View style={[styles.advancedAction, { height: quickRowHeight }]}>
               <FilterActionButton
                 iconOnly
@@ -713,7 +732,9 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                       <TouchableOpacity
                         style={[styles.dropdownItem, { borderBottomColor: colors.border }]}
                         accessibilityRole="radio"
-                        accessibilityState={{ selected: !values[filter.key] }}
+                        accessibilityLabel="全部"
+                        accessibilityState={{ checked: !values[filter.key] }}
+                        aria-checked={!values[filter.key]}
                         onPress={() => {
                           onChange({ ...values, [filter.key]: undefined });
                           persistValues({ ...values, [filter.key]: undefined });
@@ -740,7 +761,9 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                           key={opt.value}
                           style={[styles.dropdownItem, { borderBottomColor: colors.border }]}
                           accessibilityRole="radio"
-                          accessibilityState={{ selected: isSel }}
+                          accessibilityLabel={opt.label}
+                          accessibilityState={{ checked: isSel }}
+                          aria-checked={isSel}
                           onPress={() => handleQuickSelect(filter, opt.value)}
                         >
                           <Text

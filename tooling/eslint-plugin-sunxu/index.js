@@ -7,8 +7,8 @@ const PAGE_CONTRACTS = Object.freeze({
 });
 
 const USE_CONTRACTS = Object.freeze({
-  search: ['SearchBar'],
-  filters: ['FilterBar'],
+  search: ['SearchBar', 'ListFilterToolbar'],
+  filters: ['FilterBar', 'ListFilterToolbar'],
   'status-tabs': ['StatusTabs'],
   'list-card': ['ListCard'],
   'form-field': [
