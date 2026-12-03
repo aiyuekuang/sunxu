@@ -29,7 +29,6 @@ import {
   FullScreenModal,
   FormField,
   FormPage,
-  FormSection,
   InfoRow,
   InlineLoading,
   IconActionButton,
@@ -61,6 +60,7 @@ import {
   TreePickerField,
   type EntityFilterValue,
   type EntityPickerFetchFn,
+  type InfoRowProps,
   type AttachmentFieldItem,
   type BottomTabItem,
   type PickerOption,
@@ -77,6 +77,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useState } from 'react';
 import dayjs from 'dayjs';
 import { VisualExamples } from './VisualExamples';
+import { FormSchemaView, type FormSchemaSection } from './FormSchema';
 import { SunxuQueryProvider } from 'sunxu/query';
 import { TabQueryCacheExample } from './TabQueryCacheExample';
 import { queryClient } from './queryClient';
@@ -88,6 +89,11 @@ type ComponentStatus = 'all' | 'waiting' | 'done';
 type TimelineFilterDemo = 'all' | 'calls' | 'followups' | 'others';
 type CustomerOpportunityDemo = 'customers' | 'opportunities';
 type BottomTabDemoKey = 'home' | 'tasks' | 'scan' | 'mine';
+
+type CatalogInfoRow = {
+  id: string;
+  props: Omit<InfoRowProps, 'last'>;
+};
 
 const screenTabs: { key: ScreenKey; label: string }[] = [
   { key: 'list', label: '列表' },
@@ -1184,6 +1190,99 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
   const [headerHistoryVisible, setHeaderHistoryVisible] = useState(false);
 
   if (screen === 'form') {
+    const customerFormSchema = [
+      {
+        id: 'customer',
+        title: '客户信息',
+        testID: 'catalog-form-customer',
+        items: [
+          {
+            id: 'customer-name',
+            type: 'field',
+            props: {
+              testID: 'catalog-form-customer-name',
+              label: '客户名称',
+              placeholder: '请输入客户名称',
+              required: true,
+            },
+          },
+          {
+            id: 'inspection-values',
+            type: 'slot',
+            content: (
+              <View style={styles.compactFieldRow}>
+                <FormField
+                  label="检验值 · 合格"
+                  value="12.4"
+                  size="compact"
+                  validationState="success"
+                  keyboardType="numeric"
+                  containerStyle={styles.compactField}
+                />
+                <FormField
+                  label="检验值 · 不合格"
+                  value="18.2"
+                  size="compact"
+                  validationState="error"
+                  keyboardType="numeric"
+                  containerStyle={styles.compactField}
+                />
+              </View>
+            ),
+          },
+          {
+            id: 'contact',
+            type: 'field',
+            props: {
+              testID: 'catalog-form-contact',
+              label: '联系人',
+              placeholder: '请输入联系人',
+              error: '请填写联系人',
+              inputWrapperStyle: styles.inputWrapperExample,
+            },
+          },
+          {
+            id: 'phone',
+            type: 'field',
+            props: {
+              testID: 'catalog-form-phone',
+              label: '联系电话',
+              placeholder: '请输入联系电话',
+              keyboardType: 'phone-pad',
+            },
+          },
+          {
+            id: 'notes',
+            type: 'field',
+            props: {
+              testID: 'catalog-form-notes',
+              label: '备注',
+              placeholder: '补充客户信息',
+              multiline: true,
+              numberOfLines: 3,
+            },
+          },
+        ],
+      },
+      {
+        id: 'system',
+        title: '系统填写',
+        testID: 'catalog-form-readonly',
+        items: [
+          {
+            id: 'customer-code',
+            type: 'field',
+            props: {
+              testID: 'catalog-form-customer-code',
+              label: '客户编号',
+              value: 'CUS-2026-0184',
+              editable: false,
+            },
+          },
+        ],
+      },
+    ] satisfies readonly FormSchemaSection[];
+
     return (
       <FormPage
         title="新建客户"
@@ -1191,65 +1290,29 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
         onSubmit={() => setScreen('detail')}
         footer={<ExampleTabs current={screen} onChange={setScreen} />}
       >
-        <FormSection title="客户信息" testID="catalog-form-customer">
-          <FormField
-            testID="catalog-form-customer-name"
-            label="客户名称"
-            placeholder="请输入客户名称"
-            required
-          />
-          <View style={styles.compactFieldRow}>
-            <FormField
-              label="检验值 · 合格"
-              value="12.4"
-              size="compact"
-              validationState="success"
-              keyboardType="numeric"
-              containerStyle={styles.compactField}
-            />
-            <FormField
-              label="检验值 · 不合格"
-              value="18.2"
-              size="compact"
-              validationState="error"
-              keyboardType="numeric"
-              containerStyle={styles.compactField}
-            />
-          </View>
-          <FormField
-            testID="catalog-form-contact"
-            label="联系人"
-            placeholder="请输入联系人"
-            error="请填写联系人"
-            inputWrapperStyle={styles.inputWrapperExample}
-          />
-          <FormField
-            testID="catalog-form-phone"
-            label="联系电话"
-            placeholder="请输入联系电话"
-            keyboardType="phone-pad"
-          />
-          <FormField
-            testID="catalog-form-notes"
-            label="备注"
-            placeholder="补充客户信息"
-            multiline
-            numberOfLines={3}
-          />
-        </FormSection>
-        <FormSection title="系统填写" testID="catalog-form-readonly">
-          <FormField
-            testID="catalog-form-customer-code"
-            label="客户编号"
-            value="CUS-2026-0184"
-            editable={false}
-          />
-        </FormSection>
+        <FormSchemaView sections={customerFormSchema} />
       </FormPage>
     );
   }
 
   if (screen === 'detail') {
+    const basicInfoRows = [
+      { id: 'name', props: { label: '客户名称', value: '青禾精密制造' } },
+      { id: 'code', props: { label: '客户编码', value: 'CUS-2026-0184' } },
+      { id: 'contact', props: { label: '联系人', value: '林经理' } },
+      { id: 'phone', props: { label: '联系电话', value: '138 0000 1840', valueSelectable: true } },
+      {
+        id: 'address',
+        props: {
+          label: '收件地址',
+          icon: 'map-marker-outline',
+          value: '江宁区长青路 18 号青禾园区南门，办公楼二楼前台。送达前请联系收件人。',
+          valueNumberOfLines: 0,
+          valueSelectable: true,
+        },
+      },
+    ] satisfies readonly CatalogInfoRow[];
+
     return (
       <DetailScreenContainer
         title="客户详情"
@@ -1285,18 +1348,13 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
       >
         {detailActionFeedback ? <AppText testID="detail-action-feedback">{detailActionFeedback}</AppText> : null}
         <DetailCard title="基本信息">
-          <InfoRow label="客户名称" value="青禾精密制造" />
-          <InfoRow label="客户编码" value="CUS-2026-0184" />
-          <InfoRow label="联系人" value="林经理" />
-          <InfoRow label="联系电话" value="138 0000 1840" valueSelectable />
-          <InfoRow
-            label="收件地址"
-            icon="map-marker-outline"
-            value="江宁区长青路 18 号青禾园区南门，办公楼二楼前台。送达前请联系收件人。"
-            valueNumberOfLines={0}
-            valueSelectable
-            last
-          />
+          {basicInfoRows.map((row, index) => (
+            <InfoRow
+              key={row.id}
+              {...row.props}
+              last={index === basicInfoRows.length - 1}
+            />
+          ))}
         </DetailCard>
         <SectionCard title="最近跟进">
           <EmptyState variant="inline" title="暂无跟进记录" />
