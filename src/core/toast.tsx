@@ -1,6 +1,7 @@
 import Toast, { type ToastConfig } from 'react-native-toast-message';
 import { AppToast } from './components/AppToast';
 import { messageAlert } from './toast/MessageAlert';
+import { tryShowAppDialog } from './dialogs/appDialog';
 
 const CHARS_PER_LINE = 18;
 const MIN_VISIBILITY_TIME = 3000;
@@ -31,7 +32,7 @@ function getToastVisibilityTime(message: string, title?: string): number {
 function showToastOrAlert(type: 'success' | 'error' | 'info', message: string, title: string) {
   if (shouldEscalateToast(message, title)) {
     Toast.hide();
-    messageAlert(title, message);
+    if (!tryShowAppDialog({ title, message })) messageAlert(title, message);
     return;
   }
 

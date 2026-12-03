@@ -52,6 +52,8 @@ export interface BottomTabBarProps<T extends string = string> {
   tabs: readonly BottomTabItem<T>[];
   activeKey: T;
   onChange: (key: T) => void;
+  /** Reports a long press separately from tab selection. */
+  onLongPress?: (key: T) => void;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   backgroundColor?: string;
@@ -72,6 +74,7 @@ export function BottomTabBar<T extends string = string>({
   tabs,
   activeKey,
   onChange,
+  onLongPress,
   accessibilityLabel = '主导航',
   style,
   backgroundColor,
@@ -117,6 +120,7 @@ export function BottomTabBar<T extends string = string>({
               testID={tab.testID}
               disabled={tab.disabled}
               onPress={() => onChange(tab.key)}
+              onLongPress={onLongPress ? () => onLongPress(tab.key) : undefined}
               accessibilityRole="tab"
               accessibilityLabel={tab.accessibilityLabel ?? accessibleTabLabel(tab.label, badge)}
               accessibilityHint={tab.accessibilityHint}

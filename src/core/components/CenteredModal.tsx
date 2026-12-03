@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
+import { DialogLayer } from '../dialogs/DialogLayer';
+import { useModalDismiss } from '../dialogs/useModalDismiss';
 import { FontSize, Radius, Shadow, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { toastConfig } from '../toast';
@@ -25,10 +27,12 @@ import { ModalRequestCloseContext, useModalRequestCloseRegistry } from './ModalR
 interface CenteredModalBaseProps {
   visible: boolean;
   onClose: () => void;
+  onDismiss?: () => void;
   title: string;
   children: React.ReactNode;
   subtitle?: string;
   closeDisabled?: boolean;
+  showCloseButton?: boolean;
   closeAccessibilityLabel?: string;
   closeOnBackdropPress?: boolean;
   maxWidth?: number;
@@ -71,10 +75,12 @@ export type CenteredModalProps = CenteredModalBaseProps & CenteredModalFooterPro
 export function CenteredModal({
   visible,
   onClose,
+  onDismiss,
   title,
   children,
   subtitle,
   closeDisabled = false,
+  showCloseButton,
   closeAccessibilityLabel = '关闭弹窗',
   closeOnBackdropPress = true,
   maxWidth = 480,
@@ -95,6 +101,7 @@ export function CenteredModal({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const requestCloseRegistry = useModalRequestCloseRegistry();
+  const onNativeDismiss = useModalDismiss(visible, onDismiss);
   const footerVisible = !!confirmText || footer != null;
   const horizontalInset = Math.max(insets.left, insets.right, Spacing.base);
   const availableHeight = Math.max(
@@ -160,6 +167,7 @@ export function CenteredModal({
       statusBarTranslucent={Platform.OS === 'android'}
       navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={handleRequestClose}
+      onDismiss={onNativeDismiss}
     >
       <ModalRequestCloseContext.Provider value={requestCloseRegistry}>
         <BottomSheetModalProvider>
@@ -200,6 +208,7 @@ export function CenteredModal({
                 subtitle={subtitle}
                 right={headerRight}
                 onClose={handleClose}
+                showCloseButton={showCloseButton}
                 closeDisabled={closeDisabled}
                 closeAccessibilityLabel={closeAccessibilityLabel}
                 bordered
@@ -229,6 +238,7 @@ export function CenteredModal({
               ) : null}
             </View>
             <Toast config={toastConfig} topOffset={Math.max(insets.top, Spacing.base) + Spacing.sm} />
+            <DialogLayer />
           </View>
         </BottomSheetModalProvider>
       </ModalRequestCloseContext.Provider>

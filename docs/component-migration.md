@@ -1,5 +1,13 @@
 # 组件盘点与精选规范
 
+## 2026-12-03 应用提示与底栏长按
+
+- 在主题 Provider 内用 `DialogHost` 包裹应用。页面和业务回调可用 `showAppDialog({ title, message, actions, dismissible })` 打开短时说明、确认或重试提示。省略 `actions` 时显示「我知道了」。每项操作提供 `label`，并可指定 `role`（`default`、`cancel`、`destructive`）和 `onPress`。
+- 共享提示使用 `CenteredModal`、固定底栏和 `ActionButton`。双操作等分空间，窄屏可换行，三项或更多操作纵向排列，长消息可滚动。`dismissible: false` 用于必须明确完成的操作，关闭按钮、遮罩和系统返回无法关闭提示。
+- 已安装宿主时按顺序显示提示。Sunxu 原生模态容器在当前窗口提供提示层。选择后等弹窗关闭，再执行宿主回调。账号或租户切换可调用 `clearAppDialogs()` 清除未执行的操作。长 Toast 在已安装宿主时也沿用共享提示。旧 `confirmAlert` 和 `messageAlert` 保留原生契约。
+- `FullScreenModal` 和 `CenteredModal` 的 `onDismiss` 在 iOS 原生关闭后触发，在 Android 提交隐藏状态后触发。源弹窗关闭时需要留存的 Toast 可在该回调中显示。
+- `BottomTabBar.onLongPress` 独立报告页签长按，宿主据此转发导航事件。Catalog 展示居中弹窗内打开提示以及底栏长按。原生叠层、几何和设备交互尚未验证。
+
 ## IconActionButton 工具栏与切换状态
 
 - **稳定任务**：执行纯图标动作，或在图标语义明确时控制画布、预览等工作区。

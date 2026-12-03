@@ -23,10 +23,13 @@ import { ActionButton } from './ActionButton';
 import { AppText as Text } from './AppText';
 import { ModalRequestCloseContext, useModalRequestCloseRegistry } from './ModalRequestCloseContext';
 import { ModalHeader } from './ModalHeader';
+import { DialogLayer } from '../dialogs/DialogLayer';
+import { useModalDismiss } from '../dialogs/useModalDismiss';
 
 interface FullScreenModalBaseProps {
   visible: boolean;
   onClose: () => void;
+  onDismiss?: () => void;
   title: string;
   children: React.ReactNode;
   loading?: boolean;
@@ -105,6 +108,7 @@ export type FullScreenModalProps = FullScreenModalBaseProps &
 export function FullScreenModal({
   visible,
   onClose,
+  onDismiss,
   title,
   children,
   confirmText,
@@ -133,6 +137,7 @@ export function FullScreenModal({
     ? (confirmDisabledHint ?? '请先完善必填项或处理页面提示后再提交')
     : undefined;
   const requestCloseRegistry = useModalRequestCloseRegistry();
+  const onNativeDismiss = useModalDismiss(visible, onDismiss);
   const handleRequestClose = () => {
     if (requestCloseRegistry.requestClose()) return;
     if (!closeDisabled) onClose();
@@ -232,6 +237,7 @@ export function FullScreenModal({
       statusBarTranslucent={Platform.OS === 'android'}
       navigationBarTranslucent={Platform.OS === 'android'}
       onRequestClose={handleRequestClose}
+      onDismiss={onNativeDismiss}
       onShow={captureModalBaseline}
     >
       <ModalRequestCloseContext.Provider value={requestCloseRegistry}>
@@ -378,6 +384,7 @@ export function FullScreenModal({
                 config={toastConfig}
                 topOffset={Math.max(insets.top, Spacing.base) + Spacing.sm}
               />
+              <DialogLayer />
             </KeyboardAvoidingView>
           </View>
         </BottomSheetModalProvider>

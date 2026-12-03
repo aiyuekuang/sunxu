@@ -24,6 +24,7 @@ export interface ModalHeaderProps {
   onClose: () => void;
   subtitle?: string;
   right?: React.ReactNode;
+  showCloseButton?: boolean;
   closeDisabled?: boolean;
   closeAccessibilityLabel?: string;
   /** Safe-area inset owned by the modal container; page callers should not set this. */
@@ -42,6 +43,7 @@ export function ModalHeader({
   onClose,
   subtitle,
   right,
+  showCloseButton = true,
   closeDisabled = false,
   closeAccessibilityLabel = '关闭弹窗',
   topInset = 0,
@@ -81,7 +83,7 @@ export function ModalHeader({
       </View>
       <View style={[styles.actions, subtitle ? styles.actionsWithSubtitle : null]}>
         {right}
-        <Pressable
+        {showCloseButton ? <Pressable
           onPress={onClose}
           disabled={closeDisabled}
           hitSlop={8}
@@ -101,7 +103,7 @@ export function ModalHeader({
             size={IconSize.lg}
             color={closeDisabled ? colors.textMuted : colors.text}
           />
-        </Pressable>
+        </Pressable> : null}
       </View>
     </View>
   );

@@ -21,6 +21,8 @@ export * from './components/DateRangeQuickSelect';
 export * from './components/Divider';
 export * from './components/DetailCard';
 export * from './components/DetailActionBar';
+export * from './components/DialogHost';
+export { showAppDialog, clearAppDialogs, type AppDialogOptions, type AppDialogAction } from './dialogs/appDialog';
 export * from './components/DialPad';
 export * from './components/DrillDownTreePicker';
 export * from './components/EmptyState';

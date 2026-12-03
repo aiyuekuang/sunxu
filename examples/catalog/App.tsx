@@ -18,6 +18,7 @@ import {
   DetailCard,
   DetailActionBar,
   DetailScreenContainer,
+  DialogHost,
   Divider,
   ErrorBoundary,
   EntityFilterChip,
@@ -52,6 +53,8 @@ import {
   Skeleton,
   SwipeableRow,
   SunxuProvider,
+  showAppDialog,
+  toast,
   ToastHost,
   TreePickerField,
   type EntityFilterValue,
@@ -952,6 +955,7 @@ function ComponentExamples({
               ] satisfies BottomTabItem<BottomTabDemoKey>[]}
               activeKey={bottomTab}
               onChange={setBottomTab}
+              onLongPress={(key) => setFeedback(`长按页签：${key}`)}
               accessibilityLabel="示例主导航"
               includeSafeArea={false}
               bottomInsetBase={4}
@@ -1120,6 +1124,19 @@ function ComponentExamples({
           <AppText style={{ color: colors.textSecondary, lineHeight: 22 }}>
             优化座席工作流程与客户管理体验，并改善部分页面的使用流畅度。
           </AppText>
+          <ActionButton
+            variant="text"
+            onPress={() => showAppDialog({
+              title: '下载更新',
+              message: '安装包为 42.8 MB，可等连接 Wi-Fi 后再下载。',
+              actions: [
+                { label: '取消', role: 'cancel' },
+                { label: '立即下载', onPress: () => setFeedback('开始下载更新') },
+              ],
+            })}
+          >
+            查看下载选项
+          </ActionButton>
         </View>
       </CenteredModal>
     </DetailScreenContainer>
@@ -1353,7 +1370,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             setSelectedCustomerCodes([]);
           }}
           onActionPress={(action) => {
-            setFeedback(`已触发${action.label}：${selectedCustomerCodes.length} 项`);
+            toast.info(`已触发${action.label}：${selectedCustomerCodes.length} 项`);
           }}
         />
       ) : undefined}
@@ -1401,8 +1418,10 @@ export default function App() {
           <BottomSheetModalProvider>
             <SunxuQueryProvider client={queryClient}>
               <SunxuProvider isDark={isDark}>
-                <Catalog isDark={isDark} onToggleTheme={() => setIsDark((current) => !current)} />
-                <ToastHost />
+                <DialogHost>
+                  <Catalog isDark={isDark} onToggleTheme={() => setIsDark((current) => !current)} />
+                  <ToastHost />
+                </DialogHost>
               </SunxuProvider>
             </SunxuQueryProvider>
           </BottomSheetModalProvider>
