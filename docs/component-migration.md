@@ -735,3 +735,9 @@ const filters = [{
 ```
 
 将 `filters` 连同 `renderers: filterFieldComponents`、`values` 和 `onChange` 传给筛选栏。Catalog 的「组件」页在 `FilterBar` 示例中提供「主题」选项。实际设备渲染、交互和无障碍状态为 `UNVERIFIED`。
+
+## 注册式快捷筛选入口
+
+- 筛选项需要打开宿主已有的业务选择面板时，使用 `filterFieldComponents.quickTrigger`。配置 `placement: 'quick'`、字段键和 `label`，在 `props` 提供 `onPress` 以及适用的 `valueLabel`、`expanded`、`disabled` 和 `accessibilityLabel`。
+- `quickTrigger` 复用 `FilterQuickControl` 的触控尺寸、展开及选中语义。筛选值由 `FilterBar.values` 表达，面板的候选、确认或清空逻辑由宿主提供。选中值存在时显示可用的 `valueLabel`。宿主单独管理恢复逻辑时，为该项配置 `persist: false`。
+- Catalog「组件 → FilterBar」的「工作队列」演示注册入口、打开选择面板、已选回显和恢复全部。设备交互和读屏为 `UNVERIFIED`。

@@ -19,6 +19,7 @@ const FILTER_CONTROL_HIT_SLOP = Math.ceil(
 export interface FilterQuickControlProps {
   label: string;
   active?: boolean;
+  disabled?: boolean;
   expanded?: boolean;
   badgeCount?: number;
   onPress: () => void;
@@ -29,17 +30,20 @@ export interface FilterQuickControlProps {
 export function FilterQuickControl({
   label,
   active = false,
+  disabled = false,
   expanded,
   badgeCount = 0,
   onPress,
   accessibilityLabel,
 }: FilterQuickControlProps) {
   const { colors } = useTheme();
+  const labelColor = disabled ? colors.textTertiary : active ? colors.primary : colors.text;
 
   return (
     <TouchableOpacity
       style={styles.control}
       onPress={onPress}
+      disabled={disabled}
       activeOpacity={0.7}
       hitSlop={{
         top: FILTER_CONTROL_HIT_SLOP,
@@ -48,7 +52,7 @@ export function FilterQuickControl({
         left: 0,
       }}
       accessibilityRole="button"
-      accessibilityState={{ expanded, selected: active }}
+      accessibilityState={{ disabled, expanded, selected: active }}
       accessibilityLabel={accessibilityLabel ?? label}
       aria-expanded={expanded}
     >
@@ -56,7 +60,7 @@ export function FilterQuickControl({
         style={[
           styles.label,
           {
-            color: active ? colors.primary : colors.text,
+            color: labelColor,
             fontWeight: active ? '600' : '500',
           },
         ]}
@@ -68,7 +72,7 @@ export function FilterQuickControl({
         <Ionicons
           name={expanded ? 'chevron-up' : 'chevron-down'}
           size={14}
-          color={active ? colors.primary : colors.textSecondary}
+          color={disabled ? colors.textTertiary : active ? colors.primary : colors.textSecondary}
         />
         {badgeCount > 0 ? (
           <View style={[styles.badge, { backgroundColor: colors.primary }]}>
@@ -86,6 +90,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    minWidth: MIN_FILTER_TOUCH_TARGET,
     minHeight: ControlSize.control,
     paddingHorizontal: Spacing.xs,
     paddingVertical: Spacing.xs,

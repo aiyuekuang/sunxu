@@ -271,6 +271,12 @@ const catalogFilterRenderers = {
   contactChannels: CatalogContactChannelFilter,
 };
 
+const catalogQueueChoices = [
+  { key: 'all', label: '全部队列' },
+  { key: 'today', label: '今日待办' },
+  { key: 'waiting', label: '待分配' },
+];
+
 const catalogDateFormat = 'YYYY-MM-DD';
 const catalogInitialDate = dayjs().format(catalogDateFormat);
 
@@ -530,6 +536,7 @@ function ComponentExamples({
   const [catalogFilterValues, setCatalogFilterValues] = useState<
     Record<string, string | undefined>
   >({ period: 'today' });
+  const [queuePickerVisible, setQueuePickerVisible] = useState(false);
   const [rememberedFilterActive, setRememberedFilterActive] = useState(false);
   const [pickerValue, setPickerValue] = useState('lin');
   const [chipValue, setChipValue] = useState('ready');
@@ -567,6 +574,7 @@ function ComponentExamples({
     setCustomerOpportunity('customers');
     setSearch('');
     setCatalogFilterValues({ period: 'today' });
+    setQueuePickerVisible(false);
     setRememberedFilterActive(false);
     setPickerValue('lin');
     setChipValue('ready');
@@ -971,10 +979,36 @@ function ComponentExamples({
             </AppText>
           </View>
           <FilterBar
-            filters={catalogFilters}
+            filters={[
+              ...catalogFilters,
+              {
+                type: 'custom',
+                key: 'queue',
+                label: '工作队列',
+                placement: 'quick',
+                rendererKey: 'quickTrigger',
+                persist: false,
+                props: {
+                  valueLabel: catalogQueueChoices.find(({ key }) => key === catalogFilterValues.queue)?.label,
+                  expanded: queuePickerVisible,
+                  onPress: () => setQueuePickerVisible(true),
+                },
+              },
+            ]}
             renderers={catalogFilterRenderers}
             values={catalogFilterValues}
             onChange={setCatalogFilterValues}
+          />
+          <ChoiceSheet
+            visible={queuePickerVisible}
+            title="选择工作队列"
+            value={catalogFilterValues.queue ?? 'all'}
+            options={catalogQueueChoices}
+            onClose={() => setQueuePickerVisible(false)}
+            onConfirm={(queue) => setCatalogFilterValues((current) => ({
+              ...current,
+              queue: queue === 'all' ? undefined : queue,
+            }))}
           />
         </View>
 

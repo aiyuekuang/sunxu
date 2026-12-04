@@ -68,6 +68,8 @@ Sunxu 原生端与 Sunxu Web 对同一列表共享业务维度和状态归属，
 
 简单筛选使用 `filters` 内置项。跨页面复用的自定义筛选通过 `type: 'custom'` 和 `rendererKey` 接入，由宿主按职责集中登记并复用权威控件。页面在 schema 中声明控件配置和受控值键。宿主负责候选数据、权限和查询。一次性的工具栏或弹窗组合继续使用公开插槽。接法和状态规则见 [FilterBar 注册式自定义筛选](./component-migration.md#2026-12-04-filterbar-注册式自定义筛选)。
 
+`FilterBar` 中的快捷字段需要打开既有业务选择面板时，使用 `filterFieldComponents.quickTrigger`。面板内的业务组合由宿主管理，快捷入口的值、选中和展开语义走共享筛选契约。
+
 ### BottomSheet 内容宽度
 
 `BottomSheet` 的 body、固定 footer 包装区和标题各自使用 `Spacing.base`（16dp）水平留白，三者边界对齐；body 内容默认拉伸并占满扣除两侧留白后的可用宽度。宿主不要在 `children` 根节点、滚动列表的 `contentContainerStyle` 或自定义 footer 根节点重复添加外层水平 `padding` / `margin`，也不要无业务需要地设置 `maxWidth` 或固定宽度。保留搜索框、卡片等控件自身的内部 padding；确需窄列或局部缩进时，明确目的并让同一区域元素使用一致的边界。
