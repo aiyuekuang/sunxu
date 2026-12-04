@@ -6,7 +6,6 @@ import {
   Spacing,
 } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
-import { FilterActionButton } from './FilterActionButton';
 import { FilterBar, type FilterBarProps, type FilterRendererRegistry } from './FilterBar';
 import { IconActionButton } from './IconActionButton';
 import { SearchBar, type SearchBarProps } from './SearchBar';
@@ -28,7 +27,12 @@ export interface ListFilterToolbarProps<
     active?: boolean;
   };
   /** The toolbar owns search actions; FilterBar owns quick and advanced conditions. */
-  filter: FilterBarProps<Registry> & { hideAdvancedButton?: never; renderHeader?: never };
+  filter: FilterBarProps<Registry> & {
+    hideAdvancedButton?: never;
+    renderHeader?: never;
+    leadingControl?: never;
+    onResetAll?: never;
+  };
   /** Optional result segments distinct from the quick and advanced filter fields. */
   statusTabs?: StatusTabsProps<StatusKey>;
 }
@@ -49,6 +53,8 @@ export function ListFilterToolbar<
     <SectionCard style={[styles.surface, { backgroundColor: colors.background }]}>
       <FilterBar<Registry>
         {...filter}
+        leadingControl={undefined}
+        onResetAll={undefined}
         renderHeader={(advancedAction) => (
           <SearchBar
             {...search}
@@ -64,18 +70,7 @@ export function ListFilterToolbar<
                     onPress={sort.onPress}
                   />
                 )}
-                {advancedAction && (
-                  <FilterActionButton
-                    iconOnly
-                    size="compact"
-                    appearance="plain"
-                    count={advancedAction.count}
-                    onPress={advancedAction.onPress}
-                    accessibilityLabel={advancedAction.count > 0
-                      ? `高级筛选，${advancedAction.count}项已选`
-                      : '打开高级筛选'}
-                  />
-                )}
+                {advancedAction?.button}
               </View>
             ) : undefined}
           />

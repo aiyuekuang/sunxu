@@ -218,6 +218,7 @@ export interface AdvancedFilterExtraArgs {
 interface FilterBarHeaderAction {
   count: number;
   onPress: () => void;
+  button: React.ReactElement;
 }
 
 interface FilterBarCommonProps {
@@ -251,7 +252,7 @@ interface FilterBarCommonProps {
   onSaveEnabledChange?: (enabled: boolean) => void;
   /** 初始持久化筛选恢复完成回调 */
   onHydrated?: () => void;
-  /** 重置全部筛选（包括快捷筛选和页面外部状态） */
+  /** @deprecated Standalone compatibility. Advanced reset should only clear the panel draft. */
   onResetAll?: () => void;
   /** Storage failures are returned to the host instead of becoming unhandled rejections. */
   onStorageError?: (error: unknown) => void | Promise<void>;
@@ -583,8 +584,22 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     [...new Set(advancedExtraActiveKeys)].filter((key) =>
       values[key] && !advancedFilters.some((filter) => getFilterValueKeys(filter).includes(key)),
     ).length;
-  const hasAdvancedFilters = advancedFilters.length > 0 || Boolean(advancedExtra);
-  const showInlineAdvancedAction = hasAdvancedFilters && !hideAdvancedButton && !renderHeader;
+  const advancedAction = advancedFilters.length > 0 || advancedExtra ? {
+    count: advancedActiveCount,
+    onPress: openAdvanced,
+    button: (
+      <FilterActionButton
+        iconOnly
+        appearance="plain"
+        count={advancedActiveCount}
+        onPress={openAdvanced}
+        accessibilityLabel={advancedActiveCount > 0
+          ? `高级筛选，${advancedActiveCount}项已选`
+          : '打开高级筛选'}
+      />
+    ),
+  } : undefined;
+  const inlineAdvancedAction = !hideAdvancedButton && !renderHeader ? advancedAction : undefined;
 
   useImperativeHandle(ref, () => ({ openAdvanced, isSaveEnabled: () => saveEnabled }), [
     openAdvanced,
@@ -629,15 +644,13 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
 
   return (
     <>
-      {renderHeader?.(
-        hasAdvancedFilters ? { count: advancedActiveCount, onPress: openAdvanced } : undefined,
-      )}
+      {renderHeader?.(advancedAction)}
       {(quickFilters.length > 0 ||
         (!renderHeader && advancedExtra) ||
         leadingControl ||
         leadingExtra ||
         extra ||
-        showInlineAdvancedAction) && (
+        inlineAdvancedAction) && (
         <View
           ref={quickRowRef}
           style={[styles.quickRow, { borderBottomColor: colors.border, height: quickRowHeight }]}
@@ -691,16 +704,9 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
             {extra}
           </ScrollView>
           {/* 高级筛选按钮固定在最右侧，仅保留无背景图标 */}
-          {showInlineAdvancedAction && (
+          {inlineAdvancedAction && (
             <View style={[styles.advancedAction, { height: quickRowHeight }]}>
-              <FilterActionButton
-                iconOnly
-                size="compact"
-                appearance="plain"
-                count={advancedActiveCount}
-                onPress={openAdvanced}
-                accessibilityLabel="打开高级筛选"
-              />
+              {inlineAdvancedAction.button}
             </View>
           )}
         </View>

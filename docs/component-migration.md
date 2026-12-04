@@ -7,7 +7,8 @@
 - `search` 绑定搜索值与变更回调，按实际检索范围设置占位文案和读屏名称。
 - `sort` 可提供当前排序的读屏文案 `label` 与 `onPress`，排序选项、当前值与 `ListSortSheet` 由宿主管理。
 - `filter` 绑定现有 `FilterBar` 的 `filters`、`values`、`onChange` 和可选注册表。简单分类使用快捷单选项。复杂筛选可通过类型化 `rendererKey` 接入。高级条件的已应用计数、草稿和面板仍由同一个 `FilterBar` 管理。
-- `statusTabs` 绑定现有 `StatusTabs` 的选项、选中键和变更事件。可叠加使用的快捷条件和结果状态保持各自的值。请求、权限、默认值与重置时的业务联动由宿主负责。
+- `statusTabs` 绑定现有 `StatusTabs` 的选项、选中键和变更事件。可叠加使用的快捷条件和结果状态保持各自的值。请求、权限和默认值由宿主负责。
+- 高级面板打开时回填已应用条件。「重置」只清高级条件草稿，「应用」才提交，直接关闭保留此前生效的条件。排序通过 `sort` 接入，`filter` 不接收旧的 `leadingControl` 或 `onResetAll`。独立的 `FilterBar` 暂保留旧接口，用于现有调用迁移。
 
 ```tsx
 import { useState } from 'react';
