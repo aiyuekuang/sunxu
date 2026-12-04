@@ -625,7 +625,7 @@ Tel App 已改用以上契约，并将列表/表单/工作台容器、错误边�
 - `date_range.presets` 接收 `DateRangePreset[]`，每项提供唯一的 `key`、显示名称和返回 `YYYY-MM-DD` 起止日的 `getRange`。省略时使用 `defaultDateRangePresets`，传空数组时隐藏快捷区间。宿主可让工具栏和高级筛选共用业务区间定义。默认区间的 `getRange` 可接收宿主选定的参考日期，以统一业务时区口径。
 - `date_range.presetKey` 指定存放快捷区间标识的值键。选快捷区间时与起止日一同写入草稿，手动修改日期时清除该标识。这样即使多个区间的起止日相同，也能保持所选区间的高亮。`DateRangeQuickSelect.onSelect` 的第二个参数是所选区间的 `key`。
 - `date_range.initialValue` 可在尚未应用高级日期时预填当前查询的起止日和可选快捷区间。预填仅在打开时生效，原样应用不提交该条件，不增加高级筛选计数。草稿继续使用统一的日期校验、重置、关闭和应用行为。
-- 日期快捷项、普通高级选项和 `quickMultiSelect` 的分组多选项共用 `SelectableChip` 及同一套筛选选项样式。标准外观使用 `Radius.sm`（6dp），选项可见高度至少 40dp，平台触控尺寸由 `SelectableChip` 提供。`ChipSelectField` 和 `GroupedChipSelectField` 通过 `presentation="filter"` 使用该样式。Catalog 的「组件 → FilterBar」可对照「高级筛选」中的日期与普通选项，以及「主题」里的分组多选项。
+- 日期快捷项、普通高级选项和 `quickMultiSelect` 的分组多选项共用 `SelectableChip` 及同一套筛选选项样式。选项使用 6dp 圆角、至少 40dp 的可见高度和 8dp 的组内间距。流式选项的可见宽度至少达到平台触控宽度，等宽网格使用测得的单元格宽度。平台触控尺寸由 `SelectableChip` 提供。`ChipSelectField` 和 `GroupedChipSelectField` 通过 `presentation="filter"` 使用该样式。Catalog 的「组件 → FilterBar」可对照「高级筛选」中的日期与普通选项，以及「主题」里的分组多选项。
 - Catalog 的「创建日期」展示区间配置、预填和选中态。原生设备渲染与交互为 `UNVERIFIED`。
 
 ## FilterBar 高级选项网格

@@ -892,7 +892,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
         title={advancedPickerFilter?.label ?? '高级筛选'}
         closeAccessibilityLabel={advancedPickerFilter ? '返回高级筛选' : undefined}
         bodyMode="fill"
-        avoidKeyboard={Boolean(advancedPickerFilter)}
+        avoidKeyboard
         footer={advancedPickerFilter ? undefined : (
           <View style={styles.advFooterContent}>
             {storageKey && (

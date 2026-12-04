@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { PixelRatio, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { PixelRatio, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useScaledFontSize } from '../theme/font-scale';
-import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Spacing } from '../theme/tokens';
+import { FontSize, Spacing } from '../theme/tokens';
 import { ActionButton } from './ActionButton';
 import type { FilterOption } from './FilterBar';
 import {
@@ -11,11 +11,9 @@ import {
   useFilterOptionPage,
   type FilterOptionAvailability,
 } from './FilterOptionSupport';
-import { filterOptionGap, filterOptionStyles } from './FilterOptionStyles';
+import { filterOptionGap, filterOptionStyles, filterOptionTouchTarget } from './FilterOptionStyles';
 import { FilterQuickControl } from './FilterQuickControl';
 import { SelectableChip } from './SelectableChip';
-
-const minimumTouchSize = Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
 
 interface FilterOptionGroupProps {
   label: string;
@@ -70,7 +68,10 @@ export function FilterOptionGroup({
       accessibilityRole="radio"
       accessibilityLabel={`${label}：${option.label}`}
       multiline={multiline}
-      style={[filterOptionStyles.chip, cellWidth === undefined ? undefined : { width: cellWidth }]}
+      style={[
+        filterOptionStyles.chip,
+        cellWidth === undefined ? undefined : { width: cellWidth, minWidth: 0, alignSelf: 'flex-start' },
+      ]}
       size="sm"
       onPress={() => onSelect(option.value)}
     />
@@ -113,7 +114,7 @@ export function FilterOptionGroup({
     return Math.max(widest, ems);
   }, 2);
   const minimumCellWidth = Math.max(
-    minimumTouchSize,
+    filterOptionTouchTarget,
     Math.ceil(widestLabel * labelFontSize * systemFontScale) + Spacing.lg,
   );
   const columns = Math.max(1, Math.floor((width + filterOptionGap) / (minimumCellWidth + filterOptionGap)));
@@ -151,7 +152,7 @@ export function FilterOptionGroup({
                   expanded={onOpenOptions ? undefined : expanded}
                   onPress={onOpenOptions ?? (() => setExpanded((current) => !current))}
                   accessibilityLabel={expanded && !onOpenOptions ? `收起${label}选项` : `展开${label}选项`}
-                  style={filterOptionStyles.chip}
+                  style={[filterOptionStyles.chip, styles.gridAction]}
                   contentStyle={styles.actionContent}
                 >
                   {expanded && !onOpenOptions ? '收起' : '展开'}
@@ -169,9 +170,10 @@ const styles = StyleSheet.create({
   content: { gap: Spacing.sm },
   trigger: { alignSelf: 'flex-start' },
   actionCell: {
-    minHeight: minimumTouchSize,
+    minHeight: filterOptionTouchTarget,
     justifyContent: 'center',
   },
+  gridAction: { minWidth: 0 },
   actionContent: {
     paddingHorizontal: Spacing.sm,
   },
