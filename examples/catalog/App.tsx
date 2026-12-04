@@ -73,6 +73,7 @@ import {
   type ListSortOption,
   type ListSortValue,
   type TabItem,
+  filterFieldComponents,
   getSortSummary,
   useTheme,
 } from 'sunxu';
@@ -265,9 +266,13 @@ function CatalogContactChannelFilter({
 }
 
 const catalogFilterRenderers = {
+  ...filterFieldComponents,
   mine: CatalogMineFilter,
   contactChannels: CatalogContactChannelFilter,
 };
+
+const catalogDateFormat = 'YYYY-MM-DD';
+const catalogInitialDate = dayjs().format(catalogDateFormat);
 
 const catalogFilters = [
   {
@@ -277,6 +282,34 @@ const catalogFilters = [
     label: '仅我的',
     rendererKey: 'mine',
     props: { selectedValue: '1' },
+  },
+  {
+    type: 'custom',
+    placement: 'quick',
+    key: 'topics',
+    label: '主题',
+    rendererKey: 'quickMultiSelect',
+    props: {
+      accessibilityLabel: '选择主题',
+      groups: [
+        {
+          key: 'work',
+          label: '工作',
+          options: [
+            { value: 'planning', label: '规划' },
+            { value: 'review', label: '复核' },
+          ],
+        },
+        {
+          key: 'support',
+          label: '支持',
+          options: [
+            { value: 'consultation', label: '咨询' },
+            { value: 'training', label: '培训' },
+          ],
+        },
+      ],
+    },
   },
   {
     type: 'option',
@@ -372,6 +405,26 @@ const catalogFilters = [
     label: '创建日期',
     startKey: 'createdFrom',
     endKey: 'createdTo',
+    presetKey: 'createdPreset',
+    initialValue: { range: [catalogInitialDate, catalogInitialDate], presetKey: 'today' },
+    presets: [
+      {
+        key: 'today',
+        label: '今天',
+        getRange: () => {
+          const today = dayjs().format(catalogDateFormat);
+          return [today, today];
+        },
+      },
+      {
+        key: 'last-3-days',
+        label: '近3天',
+        getRange: () => {
+          const today = dayjs();
+          return [today.subtract(2, 'day').format(catalogDateFormat), today.format(catalogDateFormat)];
+        },
+      },
+    ],
   },
   {
     type: 'text',

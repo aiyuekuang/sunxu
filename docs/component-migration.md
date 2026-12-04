@@ -620,6 +620,13 @@ Tel App 已改用以上契约，并将列表/表单/工作台容器、错误边�
 - 提升前，试点实现位于 `examples/catalog`。公共入口和现行字段契约见 [FormSchemaView 标准字段注册](#2026-12-04-formschemaview-标准字段注册)。
 - 结构复用 Catalog 现有 `FormSection`、`FormField`、`DetailCard` 和 `InfoRow`，不改变既有表单/详情可见内容、交互或样式。运行态渲染未重新核验时标记为 `UNVERIFIED`。
 
+## FilterBar 日期范围快捷区间
+
+- `date_range.presets` 接收 `DateRangePreset[]`，每项提供唯一的 `key`、显示名称和返回 `YYYY-MM-DD` 起止日的 `getRange`。省略时使用 `defaultDateRangePresets`，传空数组时隐藏快捷区间。宿主可让工具栏和高级筛选共用业务区间定义。
+- `date_range.presetKey` 指定存放快捷区间标识的值键。选快捷区间时与起止日一同写入草稿，手动修改日期时清除该标识。这样即使多个区间的起止日相同，也能保持所选区间的高亮。`DateRangeQuickSelect.onSelect` 的第二个参数是所选区间的 `key`。
+- `date_range.initialValue` 可在尚未应用高级日期时预填当前查询的起止日和可选快捷区间。预填仅在打开时生效，原样应用不提交该条件，不增加高级筛选计数。草稿继续使用统一的日期校验、重置、关闭和应用行为。
+- Catalog 的「创建日期」展示区间配置、预填和选中态。原生设备渲染与交互为 `UNVERIFIED`。
+
 ## 2026-12-04 FilterBar 注册式自定义筛选
 
 - `FilterBar.filters` 支持 `type: 'custom'`。`key` 标识筛选项，`label` 提供筛选名称，`placement` 使用 `quick` 或 `advanced`。`rendererKey` 引用宿主传入的 `renderers` 组件注册表，`props` 对应该组件的配置。用 `ListFilterConfig<typeof renderers>` 声明 schema 时，TypeScript 按注册键检查对应的 props。
@@ -704,3 +711,27 @@ export function ContactFields() {
 ```
 
 Catalog 的「表单」页提供使用模拟数据的可编辑示例，包含标准注册项和宿主注册的复杂字段。实际设备渲染、交互和无障碍状态为 `UNVERIFIED`。
+
+## GroupedChipSelectField 与 QuickMultiSelectFilter
+
+- `GroupedChipSelectField` 接收有标题的选项组、受控字符串数组和 `onChange`。各组选项使用 `ChipSelectField` 的多选复选语义和 `overflow="wrap"`。`compact` 只展开当前组，切换组时保留其他组的勾选。宿主可传入 `loading`、`error`、`emptyText` 和 `disabled`。
+- 在 `FilterBar` 或 `ListFilterToolbar` 接入分组多选快捷条件时，通过 `filterFieldComponents` 注册 `quickMultiSelect`。`props.groups` 提供候选分组，`accessibilityLabel` 提供快捷入口读屏名称和弹层标题。默认绑定该条件的单个值键，也可通过 `valueKey` 明确指定。宿主通过 `encodeMultiSelectFilterValue` 和 `decodeMultiSelectFilterValue` 在筛选配置的字符串值和业务使用的 ID 数组之间转换。空数组清除该值。
+- 快捷入口显示已应用数量。打开时回填当前值，底部「重置」只清草稿，「应用」才更新筛选值，取消、关闭或改变 `scopeKey` 放弃草稿。候选查询、权限与列表请求由宿主管理。
+
+```tsx
+import { filterFieldComponents, type ListFilterConfig } from 'sunxu/core';
+
+const filters = [{
+  type: 'custom',
+  placement: 'quick',
+  key: 'topics',
+  label: '主题',
+  rendererKey: 'quickMultiSelect',
+  props: {
+    accessibilityLabel: '选择主题',
+    groups: [{ key: 'work', label: '工作', options: [{ value: 'planning', label: '规划' }] }],
+  },
+}] satisfies readonly ListFilterConfig<typeof filterFieldComponents>[];
+```
+
+将 `filters` 连同 `renderers: filterFieldComponents`、`values` 和 `onChange` 传给筛选栏。Catalog 的「组件」页在 `FilterBar` 示例中提供「主题」选项。实际设备渲染、交互和无障碍状态为 `UNVERIFIED`。

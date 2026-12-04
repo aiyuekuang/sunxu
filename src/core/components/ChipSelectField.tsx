@@ -43,8 +43,9 @@ interface ChipSelectFieldBaseProps {
    * 选项超过阈值时的降级策略：
    * - 'picker'（默认）：降级为 PickerField 底部弹窗
    * - 'scroll'：横向滚动 Chip（适用于已在 BottomSheet/Modal 内的场景，避免弹窗套弹窗）
+   * - 'wrap'：保持换行平铺（适用于滚动内容区中的分组选择）
    */
-  overflow?: 'picker' | 'scroll';
+  overflow?: 'picker' | 'scroll' | 'wrap';
   /** 布局自定义 */
   style?: ViewStyle;
 }
@@ -148,7 +149,7 @@ export function ChipSelectField(props: ChipSelectFieldProps) {
   } = props;
   const exceedsThreshold = options.length > CHIP_THRESHOLD;
   const usePicker = exceedsThreshold && overflow === 'picker' && !props.multiple;
-  const useScroll = exceedsThreshold && (overflow === 'scroll' || props.multiple);
+  const useScroll = exceedsThreshold && (overflow === 'scroll' || (overflow === 'picker' && props.multiple));
 
   const isSelected = useCallback(
     (optValue: string): boolean => {

@@ -24,7 +24,7 @@ import { useTheme } from '../theme/useTheme';
 import { ActionButton } from './ActionButton';
 import { AppText as Text } from './AppText';
 import { DatePickerField } from './DatePickerField';
-import { DateRangeQuickSelect } from './DateRangeQuickSelect';
+import { DateRangeQuickSelect, type DateRangePreset, type DateRangeValue } from './DateRangeQuickSelect';
 import { FilterActionButton } from './FilterActionButton';
 import { FilterQuickControl } from './FilterQuickControl';
 import { FormField } from './FormField';
@@ -62,6 +62,12 @@ export interface DateRangeFilterConfig {
   startKey: string;
   /** 结束日期对应的参数名，如 'endDate' */
   endKey: string;
+  /** Replaces the default date shortcuts for this range. */
+  presets?: readonly DateRangePreset[];
+  /** Optional value key that preserves which shortcut supplied the range. */
+  presetKey?: string;
+  /** Populates the draft when no range is applied. An unchanged prefill is not submitted. */
+  initialValue?: { range: DateRangeValue; presetKey?: string };
   /** 是否参与筛选记忆，默认 true。设为 false 则该字段不会被保存/恢复 */
   persist?: boolean;
 }
@@ -139,15 +145,8 @@ export type OptionFilterConfig =
   | TabOptionFilterConfig;
 
 /** 日期范围型统一筛选配置（仅限 advanced） */
-export interface DateRangeListFilterConfig {
-  type: 'date_range';
-  key: string;
-  label: string;
-  startKey: string;
-  endKey: string;
+export interface DateRangeListFilterConfig extends DateRangeFilterConfig {
   placement: 'advanced';
-  /** 是否参与筛选记忆，默认 true。设为 false 则该字段不会被保存/恢复 */
-  persist?: boolean;
 }
 
 /** 文本输入型统一筛选配置（仅限 advanced） */
@@ -298,7 +297,11 @@ function isCustomFilter(filter: FilterConfig | AdvancedFilter) {
 
 function getFilterValueKeys(filter: AdvancedFilter): readonly string[] {
   if (isCustomFilter(filter)) return filter.valueKeys ?? [filter.key];
-  if (isDateRange(filter)) return [filter.startKey, filter.endKey];
+  if (isDateRange(filter)) {
+    const keys = [filter.startKey, filter.endKey];
+    if (filter.presetKey) keys.push(filter.presetKey);
+    return keys;
+  }
   return [filter.key];
 }
 
@@ -367,6 +370,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
   const savePreferenceReady = savePreference !== undefined && savePreference.key === storageKey;
   const saveEnabled = savePreferenceReady && savePreference.enabled;
   const [localAdvanced, setLocalAdvanced] = useState<FilterValues>({});
+  const dateRangePrefills = useRef<FilterValues[]>([]);
   const quickRowRef = useRef<View>(null);
   const [dropdownTop, setDropdownTop] = useState(140);
   const advancedDateRangeInvalid = useMemo(
@@ -529,14 +533,30 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
   // 高级筛选
   const openAdvanced = useCallback(() => {
     const advVals = Object.fromEntries([...advancedValueKeys].map((key) => [key, values[key]]));
+    dateRangePrefills.current = [];
+    for (const filter of advancedFilters) {
+      if (isCustomFilter(filter) || !isDateRange(filter) || !filter.initialValue) continue;
+      const { startKey, endKey, presetKey, initialValue } = filter;
+      if (values[startKey] || values[endKey]) continue;
+      const [start, end] = initialValue.range;
+      const prefill: FilterValues = { [startKey]: start, [endKey]: end };
+      if (presetKey) prefill[presetKey] = initialValue.presetKey;
+      Object.assign(advVals, prefill);
+      dateRangePrefills.current.push(prefill);
+    }
     setLocalAdvanced(advVals);
     setAdvancedVisible(true);
-  }, [advancedValueKeys, values]);
+  }, [advancedFilters, advancedValueKeys, values]);
 
   const handleAdvancedApply = useCallback(() => {
     if (advancedDateRangeInvalid) return;
     const newValues = { ...values };
+    const unchangedPrefillKeys = new Set(dateRangePrefills.current.flatMap((prefill) => {
+      const keys = Object.keys(prefill);
+      return keys.every((key) => localAdvanced[key] === prefill[key]) ? keys : [];
+    }));
     for (const key of advancedValueKeys) {
+      if (unchangedPrefillKeys.has(key)) continue;
       const value = localAdvanced[key];
       if (value) newValues[key] = value;
       else delete newValues[key];
@@ -861,6 +881,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                       setLocalAdvanced((current) => ({
                         ...current,
                         [filter.startKey]: value,
+                        ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
                       }))
                     }
                     placeholder="开始日期"
@@ -876,6 +897,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                       setLocalAdvanced((current) => ({
                         ...current,
                         [filter.endKey]: value,
+                        ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
                       }))
                     }
                     placeholder="结束日期"
@@ -885,11 +907,14 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                 </View>
                 <DateRangeQuickSelect
                   value={[localAdvanced[filter.startKey], localAdvanced[filter.endKey]]}
-                  onSelect={([startDate, endDate]) => {
+                  presets={filter.presets}
+                  selectedPresetKey={filter.presetKey ? localAdvanced[filter.presetKey] ?? null : undefined}
+                  onSelect={([startDate, endDate], presetKey) => {
                     setLocalAdvanced((current) => ({
                       ...current,
                       [filter.startKey]: startDate,
                       [filter.endKey]: endDate,
+                      ...(filter.presetKey ? { [filter.presetKey]: presetKey } : {}),
                     }));
                   }}
                 />

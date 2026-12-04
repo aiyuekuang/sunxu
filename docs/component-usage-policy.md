@@ -33,6 +33,7 @@ Sunxu 归一并持续完善可跨业务复用的界面功能、交互状态、�
 | 用户可见文字 | `AppText` | 绕过共享字体缩放和文字 token，直接使用 React Native `Text` |
 | 列表页面 | 一个结果集使用一个 `ListScreenContainer` 作为结构根；搜索、状态/筛选工具放进紧邻结果的 `toolbar`；搜索行包含排序和高级筛选时复用 `ListFilterToolbar`，其他布局可按职责组合 `SearchBar`、`FilterBar`、`StatusTabs`；记录内容复用 `ListCard`；仅在存在可用批量动作时提供选择入口，并在多选态组合 `ListBulkActionBar` 与 `ListCard.selection`；对应业务组件声明 `@sunxu-use` | 为“只有 Tab”“Tab + 树”“Tab + 树 + 视图”等排列分别造页面/组件；把同一条件重复放进 Tab、筛选器和已保存视图；把列表批量动作塞进详情页头或全屏固定底栏 |
 | 标准表单页 | `FormScreenContainer` 或 `FormPage`；字段使用 `FormField` 或对应的专用字段组件，相关字段用 `FormSection` 分组。结构可复用时用 `FormSchemaView` 组合标准字段；字段容器声明 `@sunxu-use form-field` | 自绘通用字段、重复实现键盘感知滚动和页面骨架 |
+| 分组多选 | 表单使用 `GroupedChipSelectField`。在快捷筛选栏通过 `filterFieldComponents.quickMultiSelect` 统一底部选择面板、草稿与提交 | 在宿主重复实现分组选项布局、选择状态和筛选弹层 |
 | 详情页 | `DetailScreenContainer`；记录结果可复用 `DetailCard`、`ListCard` 等匹配语义的组件 | 重做通用页头、安全区和固定操作区 |
 | 短时提示或轻量确认 | `CenteredModal` 使用 Sunxu 唯一 `ModalHeader`：左侧标题、右侧关闭“×”；流程操作放在固定 `footer` | 业务自绘居中遮罩/弹窗，或把流程按钮放进可滚动 children 或标题区域 |
 | 临时选择或编辑弹层 | `BottomSheet` 或 `FullScreenModal` 使用 Sunxu 唯一 `ModalHeader`：左侧标题、右侧关闭“×”；流程操作放在固定 `footer` | 业务自行绘制返回/关闭页头，或将保存、确定、应用等按钮放进可滚动 children 或标题区域 |

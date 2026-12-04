@@ -15,7 +15,13 @@ const DATE_RANGE_TOUCH_TARGET =
 
 export type DateRangeValue = [startDate: string, endDate: string];
 
-const PRESETS = [
+export interface DateRangePreset {
+  key: string;
+  label: string;
+  getRange: () => DateRangeValue;
+}
+
+export const defaultDateRangePresets = [
   { key: 'today', label: '今天', getRange: () => range(dayjs(), dayjs()) },
   {
     key: 'yesterday',
@@ -69,24 +75,37 @@ const PRESETS = [
     label: '本年度',
     getRange: () => range(dayjs().startOf('year'), dayjs()),
   },
-] as const;
+] as const satisfies readonly DateRangePreset[];
 
 export interface DateRangeQuickSelectProps {
-  onSelect: (value: DateRangeValue) => void;
+  onSelect: (value: DateRangeValue, presetKey: string) => void;
   /** 当前区间，用于高亮命中的快捷选项 */
   value?: [string | undefined, string | undefined];
+  /** Defaults to the shared calendar periods. An empty list hides the shortcuts. */
+  presets?: readonly DateRangePreset[];
+  /** `undefined` matches by dates; `null` represents a manually entered range. */
+  selectedPresetKey?: string | null;
   disabled?: boolean;
 }
 
 /** Apply a common date period to a start/end date pair. */
-export function DateRangeQuickSelect({ onSelect, value, disabled = false }: DateRangeQuickSelectProps) {
+export function DateRangeQuickSelect({
+  onSelect,
+  value,
+  presets = defaultDateRangePresets,
+  selectedPresetKey,
+  disabled = false,
+}: DateRangeQuickSelectProps) {
   const { colors } = useTheme();
+  if (presets.length === 0) return null;
 
   return (
     <View style={styles.container} accessibilityLabel="日期范围快捷选择">
-      {PRESETS.map((preset) => {
+      {presets.map((preset) => {
         const [start, end] = preset.getRange();
-        const isSelected = Boolean(value && value[0] === start && value[1] === end);
+        const isSelected = selectedPresetKey === undefined
+          ? value?.[0] === start && value[1] === end
+          : selectedPresetKey === preset.key;
         return (
           <Pressable
             key={preset.key}
@@ -94,7 +113,7 @@ export function DateRangeQuickSelect({ onSelect, value, disabled = false }: Date
             accessibilityLabel={`选择${preset.label}`}
             accessibilityState={{ selected: isSelected, disabled }}
             disabled={disabled}
-            onPress={() => onSelect([start, end])}
+            onPress={() => onSelect([start, end], preset.key)}
             style={({ pressed }) => [
               styles.option,
               {
