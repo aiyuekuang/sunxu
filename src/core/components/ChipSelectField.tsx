@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { PickerField } from './PickerField';
 import { Radius, Spacing } from '../theme/tokens';
+import { filterOptionStyles } from './FilterOptionStyles';
 import { type FieldHelpContent, FormLabel } from './FormLabel';
 import { SelectableChip } from './SelectableChip';
 
@@ -39,6 +40,8 @@ interface ChipSelectFieldBaseProps {
   clearable?: boolean;
   /** 视觉层级；outline 用于筛选面板中的低装饰选项，默认 filled。 */
   appearance?: 'filled' | 'outline';
+  /** Use the shared filter option geometry for chips in a filter panel. */
+  presentation?: 'field' | 'filter';
   /**
    * 选项超过阈值时的降级策略：
    * - 'picker'（默认）：降级为 PickerField 底部弹窗
@@ -141,12 +144,14 @@ export function ChipSelectField(props: ChipSelectFieldProps) {
     options,
     clearable = false,
     appearance = 'filled',
+    presentation = 'field',
     overflow = 'picker',
     style,
     disabled = false,
     accessibilityLabel,
     testID,
   } = props;
+  const isFilter = presentation === 'filter';
   const exceedsThreshold = options.length > CHIP_THRESHOLD;
   const usePicker = exceedsThreshold && overflow === 'picker' && !props.multiple;
   const useScroll = exceedsThreshold && (overflow === 'scroll' || (overflow === 'picker' && props.multiple));
@@ -221,8 +226,8 @@ export function ChipSelectField(props: ChipSelectFieldProps) {
         accessibilityHint={opt.disabled ? opt.disabledReason ?? '当前选项不可选择' : undefined}
         appearance={appearance}
         color={opt.color}
-        size="md"
-        style={styles.chip}
+        size={isFilter ? 'sm' : 'md'}
+        style={isFilter ? filterOptionStyles.chip : styles.fieldChip}
         testID={testID ? `${testID}-${opt.value}` : undefined}
       />
     );
@@ -242,7 +247,7 @@ export function ChipSelectField(props: ChipSelectFieldProps) {
         </ScrollView>
       ) : (
         // 阈值内：换行平铺
-        <View style={styles.chipRow}>{options.map(renderChip)}</View>
+        <View style={filterOptionStyles.group}>{options.map(renderChip)}</View>
       )}
     </View>
   );
@@ -254,17 +259,12 @@ const styles = StyleSheet.create({
   container: {
     gap: Spacing.xs,
   },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
   scrollRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
     paddingRight: Spacing.xs,
   },
-  chip: {
+  fieldChip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm - 2,
     borderRadius: Radius.sm,

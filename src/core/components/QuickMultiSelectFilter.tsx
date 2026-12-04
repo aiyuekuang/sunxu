@@ -91,6 +91,7 @@ export function QuickMultiSelectFilter({
       >
         <GroupedChipSelectField
           groups={groups}
+          presentation="filter"
           value={activeDraft?.value ?? []}
           onChange={changeDraft}
           emptyText={emptyText}

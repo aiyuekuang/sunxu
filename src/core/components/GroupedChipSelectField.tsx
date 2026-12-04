@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { FontSize, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { AppText } from './AppText';
-import { ChipSelectField, type ChipOption } from './ChipSelectField';
+import { ChipSelectField, type ChipOption, type ChipSelectFieldProps } from './ChipSelectField';
 import { EmptyState } from './EmptyState';
 import { FormLabel } from './FormLabel';
 import { InlineLoading } from './LoadingView';
@@ -24,6 +24,8 @@ export interface GroupedChipSelectFieldProps {
   error?: string | null;
   emptyText?: string;
   disabled?: boolean;
+  /** Presentation of the selectable options inside each group. */
+  presentation?: ChipSelectFieldProps['presentation'];
   /** 只显示当前分组的选项，切换分组保留已选值。 */
   compact?: boolean;
 }
@@ -38,6 +40,7 @@ export function GroupedChipSelectField({
   error,
   emptyText = '暂无可选项',
   disabled,
+  presentation,
   compact = false,
 }: GroupedChipSelectFieldProps) {
   const { colors } = useTheme();
@@ -90,6 +93,7 @@ export function GroupedChipSelectField({
           <View style={[styles.activeOptions, { backgroundColor: colors.surfaceSecondary }]}>
             <ChipSelectField
               multiple
+              presentation={presentation}
               options={activeGroup.options}
               overflow="wrap"
               accessibilityLabel={label ?? activeGroup.label}
@@ -105,6 +109,7 @@ export function GroupedChipSelectField({
           key={group.key}
           label={group.label}
           multiple
+          presentation={presentation}
           options={group.options}
           overflow="wrap"
           value={value}
