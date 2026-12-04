@@ -158,14 +158,14 @@ export function BottomSheet({
   }, [cancelKeyboardRestore]);
 
   useLayoutEffect(() => {
-    if (visible) {
-      if (!wasVisibleRef.current) closingRef.current = false;
-    } else {
-      stopKeyboardRestore();
-      if (wasVisibleRef.current && avoidKeyboard) Keyboard.dismiss();
-    }
+    closingRef.current = !visible;
+    return stopKeyboardRestore;
+  }, [stopKeyboardRestore, visible]);
+
+  useLayoutEffect(() => {
+    if (!visible && wasVisibleRef.current && avoidKeyboard) Keyboard.dismiss();
     wasVisibleRef.current = visible;
-  }, [avoidKeyboard, stopKeyboardRestore, visible]);
+  }, [avoidKeyboard, visible]);
 
   useEffect(() => {
     if (visible) {

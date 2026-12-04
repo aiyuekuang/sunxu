@@ -67,13 +67,15 @@ export function QuickMultiSelectFilter({
   const { scope, isCurrentScope } = useFilterScope(scopeKey);
   const [draft, setDraft] = useState<{ scope: typeof scope; value: string[] } | null>(null);
   const [searchText, setSearchText] = useState('');
-  const [useFullScreen, setUseFullScreen] = useState(false);
   const page = useFilterOptionPage();
   const activeDraft = draft?.scope === scope ? draft : null;
   const optionsByValue = useMemo(
     () => new Map(groups.flatMap((group) => group.options.map((option) => [option.value, option.label]))),
     [groups],
   );
+  const searchAvailable = canSearchFilterOptions(searchable, optionsByValue.size);
+  const needsFullScreen = searchAvailable || (searchable !== false && loading === true);
+  const [useFullScreen, setUseFullScreen] = useState(needsFullScreen);
   const knownLabels = useRef<{ scope: typeof scope; labels: Map<string, string> }>({
     scope,
     labels: new Map(),
@@ -89,7 +91,6 @@ export function QuickMultiSelectFilter({
     knownLabels.current = { scope, labels };
   }, [activeDraft, optionsByValue, scope, value]);
 
-  const searchAvailable = canSearchFilterOptions(searchable, optionsByValue.size);
   const showSearch = useFullScreen && searchAvailable;
   const query = showSearch ? searchText.trim().toLowerCase() : '';
   const matchingGroups = useMemo(() => query
@@ -126,7 +127,7 @@ export function QuickMultiSelectFilter({
     if (!isCurrentScope()) return;
     setSearchText('');
     page.reset();
-    setUseFullScreen(searchAvailable || (searchable !== false && loading === true));
+    setUseFullScreen(needsFullScreen);
     setDraft({ scope, value });
   };
   const changeSearch = (text: string) => {
