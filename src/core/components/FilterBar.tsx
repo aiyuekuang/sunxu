@@ -26,6 +26,7 @@ import { AppText as Text } from './AppText';
 import { DatePickerField } from './DatePickerField';
 import { DateRangeQuickSelect, type DateRangePreset, type DateRangeValue } from './DateRangeQuickSelect';
 import { FilterActionButton } from './FilterActionButton';
+import { filterOptionStyles } from './FilterOptionStyles';
 import { FilterQuickControl } from './FilterQuickControl';
 import { FormField } from './FormField';
 import { FullScreenModal } from './FullScreenModal';
@@ -934,7 +935,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                 accessibilityLabel={filter.label}
               />
             ) : (
-              <View style={styles.advOptions}>
+              <View style={filterOptionStyles.group}>
                 {filter.options.map((opt) => {
                   const isSel = localAdvanced[filter.key] === opt.value;
                   return (
@@ -944,7 +945,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                       selected={isSel}
                       accessibilityRole="radio"
                       accessibilityLabel={`${filter.label}：${opt.label}`}
-                      style={styles.advChip}
+                      style={filterOptionStyles.chip}
                       size="sm"
                       onPress={() =>
                         setLocalAdvanced((prev) => ({
@@ -1060,15 +1061,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginBottom: 6,
   },
-  advOptions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  advChip: {
-    minHeight: Math.max(MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID) - 8,
-  },
-
   // --- 日期范围 ---
   dateRangeRow: {
     flexDirection: 'row',

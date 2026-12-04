@@ -1,17 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import {
-  FontSize,
-  MIN_TOUCH_TARGET,
-  MIN_TOUCH_TARGET_ANDROID,
-  Radius,
-  Spacing,
-} from '../theme/tokens';
-import { useTheme } from '../theme/useTheme';
-import { AppText as Text } from './AppText';
-
-const DATE_RANGE_TOUCH_TARGET =
-  Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
+import { View } from 'react-native';
+import { filterOptionStyles } from './FilterOptionStyles';
+import { SelectableChip } from './SelectableChip';
 
 export type DateRangeValue = [startDate: string, endDate: string];
 
@@ -96,42 +86,26 @@ export function DateRangeQuickSelect({
   selectedPresetKey,
   disabled = false,
 }: DateRangeQuickSelectProps) {
-  const { colors } = useTheme();
   if (presets.length === 0) return null;
 
   return (
-    <View style={styles.container} accessibilityLabel="日期范围快捷选择">
+    <View style={filterOptionStyles.group} accessibilityLabel="日期范围快捷选择">
       {presets.map((preset) => {
         const [start, end] = preset.getRange();
         const isSelected = selectedPresetKey === undefined
           ? value?.[0] === start && value[1] === end
           : selectedPresetKey === preset.key;
         return (
-          <Pressable
+          <SelectableChip
             key={preset.key}
-            accessibilityRole="button"
+            label={preset.label}
+            selected={isSelected}
             accessibilityLabel={`选择${preset.label}`}
-            accessibilityState={{ selected: isSelected, disabled }}
             disabled={disabled}
             onPress={() => onSelect([start, end], preset.key)}
-            style={({ pressed }) => [
-              styles.option,
-              {
-                backgroundColor: isSelected ? colors.primary : colors.surfaceSecondary,
-                borderColor: isSelected ? colors.primary : colors.border,
-                opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.optionText,
-                { color: disabled ? colors.textTertiary : isSelected ? colors.textOnPrimary : colors.textSecondary },
-              ]}
-            >
-              {preset.label}
-            </Text>
-          </Pressable>
+            size="sm"
+            style={filterOptionStyles.chip}
+          />
         );
       })}
     </View>
@@ -146,22 +120,3 @@ function mondayOf(date: Dayjs): Dayjs {
   const offset = (date.day() + 6) % 7;
   return date.subtract(offset, 'day').startOf('day');
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  option: {
-    minHeight: DATE_RANGE_TOUCH_TARGET,
-    paddingHorizontal: Spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optionText: {
-    fontSize: FontSize.xs,
-  },
-});
