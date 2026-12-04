@@ -26,11 +26,10 @@ import { AppText as Text } from './AppText';
 import { DatePickerField } from './DatePickerField';
 import { DateRangeQuickSelect, type DateRangePreset, type DateRangeValue } from './DateRangeQuickSelect';
 import { FilterActionButton } from './FilterActionButton';
-import { filterOptionStyles } from './FilterOptionStyles';
+import { FilterOptionGroup } from './FilterOptionGroup';
 import { FilterQuickControl } from './FilterQuickControl';
 import { FormField } from './FormField';
 import { FullScreenModal } from './FullScreenModal';
-import { SelectableChip } from './SelectableChip';
 import { SwitchControl } from './SwitchControl';
 
 const FILTER_ROW_TOUCH_TARGET =
@@ -116,7 +115,7 @@ export interface QuickOptionFilterConfig {
   persist?: boolean;
 }
 
-/** Advanced option groups always show their available options directly. */
+/** Advanced option groups wrap by default and can opt into a collapsible grid. */
 export interface AdvancedOptionFilterConfig {
   /** Optional for compatibility with host filter configs created before the unified API. */
   type?: 'option';
@@ -124,6 +123,8 @@ export interface AdvancedOptionFilterConfig {
   label: string;
   options: FilterOption[];
   placement: 'advanced';
+  /** Equal-width option cells, with the last visible cell used for disclosure on overflow. */
+  optionGrid?: { collapsedRows: number };
   /** 是否参与筛选记忆，默认 true。设为 false 则该字段不会被保存/恢复 */
   persist?: boolean;
 }
@@ -290,7 +291,7 @@ type FilterBarImplementationProps = FilterBarCommonProps & (
 );
 
 type QuickFilter = FilterConfig | CustomFilterConfigBase;
-type AdvancedFilter = AdvancedFilterConfig | CustomFilterConfigBase;
+type AdvancedFilter = AdvancedFilterConfig | AdvancedOptionFilterConfig | CustomFilterConfigBase;
 
 function isCustomFilter(filter: FilterConfig | AdvancedFilter) {
   return 'type' in filter && filter.type === 'custom';
@@ -367,6 +368,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
   const { colors } = useTheme();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [advancedVisible, setAdvancedVisible] = useState(false);
+  const [advancedSession, setAdvancedSession] = useState(0);
   const [savePreference, setSavePreference] = useState<{ key: string; enabled: boolean }>();
   const savePreferenceReady = savePreference !== undefined && savePreference.key === storageKey;
   const saveEnabled = savePreferenceReady && savePreference.enabled;
@@ -546,6 +548,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
       dateRangePrefills.current.push(prefill);
     }
     setLocalAdvanced(advVals);
+    setAdvancedSession((session) => session + 1);
     setAdvancedVisible(true);
   }, [advancedFilters, advancedValueKeys, values]);
 
@@ -935,28 +938,19 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                 accessibilityLabel={filter.label}
               />
             ) : (
-              <View style={filterOptionStyles.group}>
-                {filter.options.map((opt) => {
-                  const isSel = localAdvanced[filter.key] === opt.value;
-                  return (
-                    <SelectableChip
-                      key={opt.value}
-                      label={opt.label}
-                      selected={isSel}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`${filter.label}：${opt.label}`}
-                      style={filterOptionStyles.chip}
-                      size="sm"
-                      onPress={() =>
-                        setLocalAdvanced((prev) => ({
-                          ...prev,
-                          [filter.key]: prev[filter.key] === opt.value ? undefined : opt.value,
-                        }))
-                      }
-                    />
-                  );
-                })}
-              </View>
+              <FilterOptionGroup
+                key={advancedSession}
+                label={filter.label}
+                options={filter.options}
+                value={localAdvanced[filter.key]}
+                collapsedRows={'optionGrid' in filter ? filter.optionGrid?.collapsedRows : undefined}
+                onSelect={(value) =>
+                  setLocalAdvanced((prev) => ({
+                    ...prev,
+                    [filter.key]: prev[filter.key] === value ? undefined : value,
+                  }))
+                }
+              />
             )}
           </View>
         ))}

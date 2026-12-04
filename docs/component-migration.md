@@ -628,6 +628,27 @@ Tel App 已改用以上契约，并将列表/表单/工作台容器、错误边�
 - 日期快捷项、普通高级选项和 `quickMultiSelect` 的分组多选项共用 `SelectableChip` 及同一套筛选选项样式。标准外观使用 `Radius.sm`（6dp），选项可见高度至少 40dp，平台触控尺寸由 `SelectableChip` 提供。`ChipSelectField` 和 `GroupedChipSelectField` 通过 `presentation="filter"` 使用该样式。Catalog 的「组件 → FilterBar」可对照「高级筛选」中的日期与普通选项，以及「主题」里的分组多选项。
 - Catalog 的「创建日期」展示区间配置、预填和选中态。原生设备渲染与交互为 `UNVERIFIED`。
 
+## FilterBar 高级选项网格
+
+- 高级单选项通过 `optionGrid` 启用等宽排列。组件根据组内可用宽度、选项标签和字号确定列数，选项使用筛选组件统一的 6dp 小圆角。省略 `optionGrid` 时，选项按内容宽度流式排列。
+- `collapsedRows: 2` 将候选折叠为两行。候选超出容量时，「展开」占第二行最后一格。展开后，「收起」留在同一位置，其余选项继续排列。已选项落在折叠范围之外时，折叠视图将它保留在「展开」前的最后一个选项格。读屏名称包含当前字段名称和展开或收起动作。
+- 展开和收起只改变该组的显示状态。所选条件留在当前草稿，由面板底部的「应用」统一提交。
+
+```tsx
+import type { FilterOption, ListFilterConfig } from 'sunxu/core';
+
+const cityFilter = (options: FilterOption[]): ListFilterConfig => ({
+  type: 'option',
+  placement: 'advanced',
+  key: 'city',
+  label: '城市',
+  options,
+  optionGrid: { collapsedRows: 2 },
+});
+```
+
+Catalog「组件 → FilterBar → 高级筛选」的「城市」展示两行折叠和选中项保留。
+
 ## 2026-12-04 FilterBar 注册式自定义筛选
 
 - `FilterBar.filters` 支持 `type: 'custom'`。`key` 标识筛选项，`label` 提供筛选名称，`placement` 使用 `quick` 或 `advanced`。`rendererKey` 引用宿主传入的 `renderers` 组件注册表，`props` 对应该组件的配置。用 `ListFilterConfig<typeof renderers>` 声明 schema 时，TypeScript 按注册键检查对应的 props。
