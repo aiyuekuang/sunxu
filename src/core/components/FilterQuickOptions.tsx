@@ -16,6 +16,14 @@ interface FilterQuickOptionsProps {
   onClose: () => void;
 }
 
+interface FilterOptionPickerBodyProps {
+  filter: Pick<FilterConfig, 'label' | 'options' | 'searchable' | 'optionState'>;
+  value?: string;
+  onSelect: (value: string | undefined) => void;
+  includeAllOption?: boolean;
+  clearUnavailable?: boolean;
+}
+
 export function FilterQuickOptionRow({ label, fieldLabel, checked, onPress }: {
   label: string;
   fieldLabel: string;
@@ -39,6 +47,25 @@ export function FilterQuickOptionRow({ label, fieldLabel, checked, onPress }: {
 }
 
 export function FilterQuickOptions({ filter, value, onSelect, onClose }: FilterQuickOptionsProps) {
+  return (
+    <FullScreenModal visible title={filter.label} onClose={onClose} bodyMode="fill" avoidKeyboard>
+      <FilterOptionPickerBody
+        filter={filter}
+        value={value}
+        onSelect={onSelect}
+        includeAllOption={filter.includeAllOption !== false}
+      />
+    </FullScreenModal>
+  );
+}
+
+export function FilterOptionPickerBody({
+  filter,
+  value,
+  onSelect,
+  includeAllOption = false,
+  clearUnavailable = includeAllOption,
+}: FilterOptionPickerBodyProps) {
   const [searchText, setSearchText] = useState('');
   const searchable = canSearchFilterOptions(filter.searchable, filter.options.length);
   const query = searchText.trim().toLowerCase();
@@ -46,54 +73,57 @@ export function FilterQuickOptions({ filter, value, onSelect, onClose }: FilterQ
     ? filter.options.filter((option) => matchesFilterOption(query, option.label, option.value))
     : filter.options, [filter.options, query]);
   const optionState = filter.optionState;
-  const canClear = filter.includeAllOption !== false;
   const selectedUnavailable = Boolean(value && !optionState?.loading && !optionState?.error
     && !filter.options.some((option) => option.value === value));
+  const showStatus = optionState?.loading || Boolean(optionState?.error) || (clearUnavailable && selectedUnavailable);
 
   return (
-    <FullScreenModal visible title={filter.label} onClose={onClose} bodyMode="fill" avoidKeyboard>
-      <View style={styles.content}>
-        {searchable && (
-          <FilterOptionSearch label={filter.label} value={searchText} onChangeText={setSearchText} />
-        )}
-        <FilterOptionFeedback state={optionState} />
-        {canClear && selectedUnavailable && (
-          <ActionButton variant="text" size="sm" onPress={() => onSelect(undefined)}>
-            清除失效选项
-          </ActionButton>
-        )}
-        <FlatList
-          style={styles.list}
-          data={visibleOptions}
-          keyboardShouldPersistTaps="handled"
-          keyExtractor={(option) => option.value}
-          ListHeaderComponent={canClear && !query ? (
-            <FilterQuickOptionRow
-              label="全部"
-              fieldLabel={filter.label}
-              checked={!value}
-              onPress={() => onSelect(undefined)}
-            />
-          ) : null}
-          ListEmptyComponent={!optionState?.loading && !optionState?.error ? (
-            <FilterOptionFeedback emptyText={query ? '没有匹配的选项' : '暂无可选项'} />
-          ) : null}
-          renderItem={({ item }) => (
-            <FilterQuickOptionRow
-              label={item.label}
-              fieldLabel={filter.label}
-              checked={value === item.value}
-              onPress={() => onSelect(item.value)}
-            />
+    <View style={styles.content}>
+      {(searchable || showStatus) && (
+        <View style={styles.searchArea}>
+          {searchable && (
+            <FilterOptionSearch label={filter.label} value={searchText} onChangeText={setSearchText} />
           )}
-        />
-      </View>
-    </FullScreenModal>
+          <FilterOptionFeedback state={optionState} />
+          {clearUnavailable && selectedUnavailable && (
+            <ActionButton variant="text" size="sm" onPress={() => onSelect(undefined)}>
+              清除失效选项
+            </ActionButton>
+          )}
+        </View>
+      )}
+      <FlatList
+        style={styles.list}
+        data={visibleOptions}
+        keyboardShouldPersistTaps="handled"
+        keyExtractor={(option) => option.value}
+        ListHeaderComponent={includeAllOption && !query ? (
+          <FilterQuickOptionRow
+            label="全部"
+            fieldLabel={filter.label}
+            checked={!value}
+            onPress={() => onSelect(undefined)}
+          />
+        ) : null}
+        ListEmptyComponent={!optionState?.loading && !optionState?.error ? (
+          <FilterOptionFeedback emptyText={query ? '没有匹配的选项' : '暂无可选项'} />
+        ) : null}
+        renderItem={({ item }) => (
+          <FilterQuickOptionRow
+            label={item.label}
+            fieldLabel={filter.label}
+            checked={value === item.value}
+            onPress={() => onSelect(item.value)}
+          />
+        )}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { flex: 1, minHeight: 0, gap: Spacing.sm },
+  searchArea: { paddingHorizontal: Spacing.md, paddingTop: Spacing.sm, gap: Spacing.sm },
   list: { flex: 1 },
   option: {
     flexDirection: 'row',

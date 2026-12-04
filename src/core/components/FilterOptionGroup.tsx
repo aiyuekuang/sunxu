@@ -5,16 +5,14 @@ import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Spacing } from '.
 import { ActionButton } from './ActionButton';
 import type { FilterOption } from './FilterBar';
 import {
-  canSearchFilterOptions,
   FilterOptionFeedback,
-  FilterOptionSearch,
   FilterOptionShowMore,
   getVisibleFilterOptions,
-  matchesFilterOption,
   useFilterOptionPage,
   type FilterOptionAvailability,
 } from './FilterOptionSupport';
 import { filterOptionGap, filterOptionStyles } from './FilterOptionStyles';
+import { FilterQuickControl } from './FilterQuickControl';
 import { SelectableChip } from './SelectableChip';
 
 const minimumTouchSize = Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
@@ -26,7 +24,7 @@ interface FilterOptionGroupProps {
   onSelect: (value: string | undefined) => void;
   collapsedRows?: number;
   optionState?: FilterOptionAvailability;
-  searchable?: boolean;
+  onOpenOptions?: () => void;
 }
 
 export function FilterOptionGroup({
@@ -36,36 +34,20 @@ export function FilterOptionGroup({
   onSelect,
   collapsedRows,
   optionState,
-  searchable,
+  onOpenOptions,
 }: FilterOptionGroupProps) {
   const [width, setWidth] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [searchText, setSearchText] = useState('');
   const page = useFilterOptionPage();
   const { fontScale: systemFontScale } = useWindowDimensions();
   const labelFontSize = useScaledFontSize(FontSize.xs);
-  const showSearch = canSearchFilterOptions(searchable, options.length);
-  const query = showSearch ? searchText.trim().toLowerCase() : '';
-  const matchingOptions = query
-    ? options.filter((option) => matchesFilterOption(query, option.label, option.value))
-    : options;
-  const missingSelection = value && !optionState?.loading && !optionState?.error
-    && !options.some((option) => option.value === value);
+  const selectedOption = options.find((option) => option.value === value);
+  const missingSelection = value && !optionState?.loading && !optionState?.error && !selectedOption;
   const optionTools = (
     <>
-      {showSearch && (
-        <FilterOptionSearch
-          label={label}
-          value={searchText}
-          onChangeText={(text) => {
-            setSearchText(text);
-            page.reset();
-          }}
-        />
-      )}
       <FilterOptionFeedback
         state={optionState}
-        emptyText={matchingOptions.length === 0 ? (query ? '没有匹配的选项' : '暂无可选项') : undefined}
+        emptyText={options.length === 0 ? '暂无可选项' : undefined}
       />
       {missingSelection && (
         <ActionButton
@@ -95,14 +77,29 @@ export function FilterOptionGroup({
   );
 
   if (collapsedRows === undefined) {
-    const visibleOptions = getVisibleFilterOptions(matchingOptions, page.limit, (option) => option.value === value);
+    if (onOpenOptions) {
+      return (
+        <View style={styles.content}>
+          {optionTools}
+          <View style={styles.trigger}>
+            <FilterQuickControl
+              label={selectedOption?.label ?? '选择'}
+              active={Boolean(value)}
+              onPress={onOpenOptions}
+              accessibilityLabel={selectedOption ? `${label}：${selectedOption.label}` : `选择${label}`}
+            />
+          </View>
+        </View>
+      );
+    }
+    const visibleOptions = getVisibleFilterOptions(options, page.limit, (option) => option.value === value);
     return (
       <View style={styles.content}>
         {optionTools}
         {visibleOptions.length > 0 && (
           <View style={filterOptionStyles.group}>{visibleOptions.map((option) => renderOption(option))}</View>
         )}
-        {matchingOptions.length > page.limit && (
+        {options.length > page.limit && (
           <FilterOptionShowMore label={label} onPress={page.showMore} />
         )}
       </View>
@@ -124,14 +121,14 @@ export function FilterOptionGroup({
   const cellWidth = Math.floor((width - (columns - 1) * filterOptionGap) * scale / columns) / scale;
   const rowLimit = Number.isFinite(collapsedRows) ? Math.max(1, Math.floor(collapsedRows)) : 1;
   const capacity = columns * rowLimit;
-  const hasOverflow = matchingOptions.length > capacity;
-  let visibleOptions = matchingOptions;
-  if (hasOverflow && !expanded) {
-    const preview = matchingOptions.slice(0, capacity - 1);
-    const selectedIndex = matchingOptions.findIndex((option) => option.value === value);
-    if (selectedIndex >= preview.length) {
-      if (preview.length > 0) preview[preview.length - 1] = matchingOptions[selectedIndex];
-      else preview.push(matchingOptions[selectedIndex]);
+  const hasOverflow = options.length > capacity;
+  const showDisclosure = hasOverflow || Boolean(onOpenOptions);
+  let visibleOptions = options;
+  if (showDisclosure && (!expanded || onOpenOptions)) {
+    const preview = options.slice(0, capacity - 1);
+    const selectedIndex = options.findIndex((option) => option.value === value);
+    if (preview.length > 0 && selectedIndex >= preview.length) {
+      preview[preview.length - 1] = options[selectedIndex];
     }
     visibleOptions = preview;
   }
@@ -146,18 +143,18 @@ export function FilterOptionGroup({
         {cellWidth > 0 && (
           <>
             {visibleOptions.map((option) => renderOption(option, cellWidth, cellWidth < minimumCellWidth))}
-            {hasOverflow && (
+            {showDisclosure && (
               <View style={[styles.actionCell, { width: cellWidth }]}>
                 <ActionButton
                   variant="outlined"
                   size="sm"
-                  expanded={expanded}
-                  onPress={() => setExpanded((current) => !current)}
-                  accessibilityLabel={expanded ? `收起${label}选项` : `展开${label}选项`}
+                  expanded={onOpenOptions ? undefined : expanded}
+                  onPress={onOpenOptions ?? (() => setExpanded((current) => !current))}
+                  accessibilityLabel={expanded && !onOpenOptions ? `收起${label}选项` : `展开${label}选项`}
                   style={filterOptionStyles.chip}
                   contentStyle={styles.actionContent}
                 >
-                  {expanded ? '收起' : '展开'}
+                  {expanded && !onOpenOptions ? '收起' : '展开'}
                 </ActionButton>
               </View>
             )}
@@ -170,6 +167,7 @@ export function FilterOptionGroup({
 
 const styles = StyleSheet.create({
   content: { gap: Spacing.sm },
+  trigger: { alignSelf: 'flex-start' },
   actionCell: {
     minHeight: minimumTouchSize,
     justifyContent: 'center',

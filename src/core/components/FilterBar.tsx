@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  Keyboard,
   Modal,
   Pressable,
   Platform,
@@ -17,6 +18,7 @@ import {
   useWindowDimensions,
   type TextInputProps,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { ActionButton } from './ActionButton';
@@ -27,7 +29,7 @@ import { FilterActionButton } from './FilterActionButton';
 import { FilterOptionGroup } from './FilterOptionGroup';
 import { canSearchFilterOptions, useFilterScope, type FilterOptionAvailability } from './FilterOptionSupport';
 import { FilterQuickControl } from './FilterQuickControl';
-import { FilterQuickOptionRow, FilterQuickOptions } from './FilterQuickOptions';
+import { FilterOptionPickerBody, FilterQuickOptionRow, FilterQuickOptions } from './FilterQuickOptions';
 import { FormField } from './FormField';
 import { FullScreenModal } from './FullScreenModal';
 import { SwitchControl } from './SwitchControl';
@@ -388,6 +390,18 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
   const [advancedScope, setAdvancedScope] = useState<typeof scope | null>(null);
   const advancedVisible = advancedScope === scope;
   const [advancedSession, setAdvancedSession] = useState(0);
+  const [advancedPicker, setAdvancedPicker] = useState<{
+    key: string;
+    scope: typeof scope;
+    session: number;
+  } | null>(null);
+  const currentAdvancedPicker = useRef<typeof advancedPicker>(null);
+  const [advancedViewportHeight, setAdvancedViewportHeight] = useState<number>();
+  const advancedPickerFilter = advancedVisible && advancedPicker?.scope === scope
+    && advancedPicker.session === advancedSession
+    ? advancedFilters.find((filter): filter is FilterConfig | AdvancedOptionFilterConfig =>
+      filter.key === advancedPicker.key && 'options' in filter)
+    : undefined;
   const [savePreference, setSavePreference] = useState<{ key: string; enabled: boolean }>();
   const savePreferenceReady = savePreference !== undefined && savePreference.key === storageKey;
   const saveEnabled = savePreferenceReady && savePreference.enabled;
@@ -593,8 +607,33 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
   };
 
   // 高级筛选
+  const openAdvancedPicker = (key: string) => {
+    if (!isCurrentScope() || !advancedVisible) return;
+    const picker = { key, scope, session: advancedSession };
+    Keyboard.dismiss();
+    currentAdvancedPicker.current = picker;
+    setAdvancedPicker(picker);
+  };
+
+  const closeAdvancedPicker = () => {
+    if (!isCurrentScope() || !advancedPicker || currentAdvancedPicker.current !== advancedPicker) return;
+    currentAdvancedPicker.current = null;
+    Keyboard.dismiss();
+    setAdvancedPicker(null);
+  };
+
+  const selectAdvancedPickerOption = (value: string | undefined) => {
+    if (!isCurrentScope() || !advancedPicker || currentAdvancedPicker.current !== advancedPicker) return;
+    const { key } = advancedPicker;
+    updateAdvanced((draft) => ({ ...draft, [key]: draft[key] === value ? undefined : value }));
+    closeAdvancedPicker();
+  };
+
   const closeAdvanced = useCallback(() => {
-    if (isCurrentScope()) setAdvancedScope(null);
+    if (!isCurrentScope()) return;
+    currentAdvancedPicker.current = null;
+    setAdvancedPicker(null);
+    setAdvancedScope(null);
   }, [isCurrentScope]);
 
   const openAdvanced = useCallback(() => {
@@ -611,6 +650,8 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
       Object.assign(advVals, prefill);
       dateRangePrefills.current.push(prefill);
     }
+    currentAdvancedPicker.current = null;
+    setAdvancedPicker(null);
     setLocalAdvanced(advVals);
     setAdvancedSession((session) => session + 1);
     setAdvancedScope(scope);
@@ -847,9 +888,12 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
       {/* 高级筛选：筛选项独立滚动，重置/应用固定在弹层底部。 */}
       <FullScreenModal
         visible={advancedVisible}
-        onClose={closeAdvanced}
-        title="高级筛选"
-        footer={(
+        onClose={advancedPickerFilter ? closeAdvancedPicker : closeAdvanced}
+        title={advancedPickerFilter?.label ?? '高级筛选'}
+        closeAccessibilityLabel={advancedPickerFilter ? '返回高级筛选' : undefined}
+        bodyMode="fill"
+        avoidKeyboard={Boolean(advancedPickerFilter)}
+        footer={advancedPickerFilter ? undefined : (
           <View style={styles.advFooterContent}>
             {storageKey && (
               <View style={[styles.saveFooterRow, { borderBottomColor: colors.border }]}>
@@ -891,105 +935,140 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
           </View>
         )}
       >
-        {/* 筛选项 */}
-        {advancedFilters.map((filter, index) => (
+        <View style={styles.advBody}>
           <View
-            key={filter.key}
             style={[
-              styles.advGroup,
-              index > 0 && styles.advGroupDivider,
-              index > 0 && { borderTopColor: colors.border },
+              styles.advBody,
+              advancedPickerFilter && [styles.advDraftBehindPicker, { height: advancedViewportHeight }],
             ]}
+            pointerEvents={advancedPickerFilter ? 'none' : 'auto'}
+            accessibilityElementsHidden={Boolean(advancedPickerFilter)}
+            importantForAccessibility={advancedPickerFilter ? 'no-hide-descendants' : 'auto'}
+            onLayout={({ nativeEvent }) => {
+              if (!advancedPickerFilter) setAdvancedViewportHeight(nativeEvent.layout.height);
+            }}
           >
-            <Text style={[styles.advLabel, { color: colors.text }]}>{filter.label}</Text>
-            {isCustomFilter(filter) ? renderCustomFilter(filter) : isDateRange(filter) ? (
-              <View style={styles.dateRangeGroup}>
-                <View style={styles.dateRangeRow}>
-                  <DatePickerField
-                    label=""
-                    compact
-                    value={localAdvanced[filter.startKey]}
-                    onChange={(value) =>
-                      updateAdvanced((current) => ({
-                        ...current,
-                        [filter.startKey]: value,
-                        ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
-                      }))
-                    }
-                    placeholder="开始日期"
-                    maximumDate={localAdvanced[filter.endKey] || undefined}
-                    containerStyle={styles.dateField}
-                  />
-                  <Text style={[styles.dateRangeSep, { color: colors.textMuted }]}>—</Text>
-                  <DatePickerField
-                    label=""
-                    compact
-                    value={localAdvanced[filter.endKey]}
-                    onChange={(value) =>
-                      updateAdvanced((current) => ({
-                        ...current,
-                        [filter.endKey]: value,
-                        ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
-                      }))
-                    }
-                    placeholder="结束日期"
-                    minimumDate={localAdvanced[filter.startKey] || undefined}
-                    containerStyle={styles.dateField}
-                  />
+            <KeyboardAwareScrollView
+              style={styles.advBody}
+              contentContainerStyle={styles.advContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator
+              bottomOffset={20}
+            >
+              {/* 筛选项 */}
+              {advancedFilters.map((filter, index) => (
+                <View
+                  key={filter.key}
+                  style={[
+                    styles.advGroup,
+                    index > 0 && styles.advGroupDivider,
+                    index > 0 && { borderTopColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.advLabel, { color: colors.text }]}>{filter.label}</Text>
+                  {isCustomFilter(filter) ? renderCustomFilter(filter) : isDateRange(filter) ? (
+                    <View style={styles.dateRangeGroup}>
+                      <View style={styles.dateRangeRow}>
+                        <DatePickerField
+                          label=""
+                          compact
+                          value={localAdvanced[filter.startKey]}
+                          onChange={(value) =>
+                            updateAdvanced((current) => ({
+                              ...current,
+                              [filter.startKey]: value,
+                              ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
+                            }))
+                          }
+                          placeholder="开始日期"
+                          maximumDate={localAdvanced[filter.endKey] || undefined}
+                          containerStyle={styles.dateField}
+                        />
+                        <Text style={[styles.dateRangeSep, { color: colors.textMuted }]}>—</Text>
+                        <DatePickerField
+                          label=""
+                          compact
+                          value={localAdvanced[filter.endKey]}
+                          onChange={(value) =>
+                            updateAdvanced((current) => ({
+                              ...current,
+                              [filter.endKey]: value,
+                              ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
+                            }))
+                          }
+                          placeholder="结束日期"
+                          minimumDate={localAdvanced[filter.startKey] || undefined}
+                          containerStyle={styles.dateField}
+                        />
+                      </View>
+                      <DateRangeQuickSelect
+                        value={[localAdvanced[filter.startKey], localAdvanced[filter.endKey]]}
+                        presets={filter.presets}
+                        selectedPresetKey={filter.presetKey ? localAdvanced[filter.presetKey] ?? null : undefined}
+                        onSelect={([startDate, endDate], presetKey) => {
+                          updateAdvanced((current) => ({
+                            ...current,
+                            [filter.startKey]: startDate,
+                            [filter.endKey]: endDate,
+                            ...(filter.presetKey ? { [filter.presetKey]: presetKey } : {}),
+                          }));
+                        }}
+                      />
+                    </View>
+                  ) : isTextFilter(filter) ? (
+                    <FormField
+                      label=""
+                      value={localAdvanced[filter.key]}
+                      onChangeText={(value) =>
+                        updateAdvanced((current) => ({
+                          ...current,
+                          [filter.key]: value,
+                        }))
+                      }
+                      placeholder={filter.placeholder}
+                      keyboardType={filter.keyboardType}
+                      accessibilityLabel={filter.label}
+                    />
+                  ) : (
+                    <FilterOptionGroup
+                      key={advancedSession}
+                      label={filter.label}
+                      options={filter.options}
+                      value={localAdvanced[filter.key]}
+                      collapsedRows={'optionGrid' in filter ? filter.optionGrid?.collapsedRows : undefined}
+                      optionState={guardedOptionState(filter.optionState)}
+                      onOpenOptions={canSearchFilterOptions(filter.searchable, filter.options.length)
+                        ? () => openAdvancedPicker(filter.key)
+                        : undefined}
+                      onSelect={(value) =>
+                        updateAdvanced((prev) => ({
+                          ...prev,
+                          [filter.key]: prev[filter.key] === value ? undefined : value,
+                        }))
+                      }
+                    />
+                  )}
                 </View>
-                <DateRangeQuickSelect
-                  value={[localAdvanced[filter.startKey], localAdvanced[filter.endKey]]}
-                  presets={filter.presets}
-                  selectedPresetKey={filter.presetKey ? localAdvanced[filter.presetKey] ?? null : undefined}
-                  onSelect={([startDate, endDate], presetKey) => {
-                    updateAdvanced((current) => ({
-                      ...current,
-                      [filter.startKey]: startDate,
-                      [filter.endKey]: endDate,
-                      ...(filter.presetKey ? { [filter.presetKey]: presetKey } : {}),
-                    }));
-                  }}
-                />
-              </View>
-            ) : isTextFilter(filter) ? (
-              <FormField
-                label=""
-                value={localAdvanced[filter.key]}
-                onChangeText={(value) =>
-                  updateAdvanced((current) => ({
-                    ...current,
-                    [filter.key]: value,
-                  }))
-                }
-                placeholder={filter.placeholder}
-                keyboardType={filter.keyboardType}
-                accessibilityLabel={filter.label}
-              />
-            ) : (
-              <FilterOptionGroup
-                key={advancedSession}
-                label={filter.label}
-                options={filter.options}
-                value={localAdvanced[filter.key]}
-                collapsedRows={'optionGrid' in filter ? filter.optionGrid?.collapsedRows : undefined}
-                optionState={guardedOptionState(filter.optionState)}
-                searchable={filter.searchable}
-                onSelect={(value) =>
-                  updateAdvanced((prev) => ({
-                    ...prev,
-                    [filter.key]: prev[filter.key] === value ? undefined : value,
-                  }))
-                }
-              />
-            )}
-          </View>
-        ))}
+              ))}
 
-        {advancedExtra?.({
-          values: localAdvanced,
-          setValue: (key, value) =>
-            updateAdvanced((current) => ({ ...current, [key]: value })),
-        })}
+              {advancedExtra?.({
+                values: localAdvanced,
+                setValue: (key, value) =>
+                  updateAdvanced((current) => ({ ...current, [key]: value })),
+              })}
+            </KeyboardAwareScrollView>
+          </View>
+          {advancedPickerFilter && (
+            <FilterOptionPickerBody
+              key={advancedPickerFilter.key}
+              filter={{ ...advancedPickerFilter, searchable: true, optionState: guardedOptionState(advancedPickerFilter.optionState) }}
+              value={localAdvanced[advancedPickerFilter.key]}
+              includeAllOption
+              clearUnavailable={false}
+              onSelect={selectAdvancedPickerOption}
+            />
+          )}
+        </View>
       </FullScreenModal>
     </>
   );
@@ -1044,6 +1123,15 @@ const styles = StyleSheet.create({
   },
 
   // --- 高级筛选弹窗 ---
+  advBody: { flex: 1 },
+  advContent: { padding: Spacing.md, gap: Spacing.sm },
+  advDraftBehindPicker: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    opacity: 0,
+  },
   advFooter: {
     flexDirection: 'row',
     alignItems: 'center',
