@@ -748,6 +748,7 @@ Catalog 的「表单」页提供使用模拟数据的可编辑示例，包含标
 - 在 `FilterBar` 或 `ListFilterToolbar` 接入分组多选快捷条件时，通过 `filterFieldComponents` 注册 `quickMultiSelect`。`props.groups` 提供候选分组，`accessibilityLabel` 提供快捷入口读屏名称和弹层标题。默认绑定该条件的单个值键，也可通过 `valueKey` 明确指定。宿主通过 `encodeMultiSelectFilterValue` 和 `decodeMultiSelectFilterValue` 在筛选配置的字符串值和业务使用的 ID 数组之间转换。空数组清除该值。
 - 快捷入口显示已应用数量。打开时回填当前值，底部「重置」只清草稿，「应用」才更新筛选值，取消、关闭或改变 `scopeKey` 放弃草稿。候选查询、权限与列表请求由宿主管理。
 - `quickMultiSelect` 支持 `searchable`、`loading`、`error` 和 `onRetry`。搜索匹配分组、选项名称和编号，并保留其他已勾选项。候选请求成功后，已选但失效的值在「已选失效项」内逐项取消。加载或失败时保留当前勾选。
+- 支持搜索的分组多选使用全屏弹窗及固定操作栏，关闭或应用时收起输入法。短候选无需搜索时使用底部弹层。一次打开期间沿用同一个弹窗容器。
 - 分组候选及已选失效项各自先显示 24 项。还有剩余时可用「显示更多」继续浏览，更新搜索或重新打开面板回到首批。匹配的已选标签可保留在首批，所有勾选继续由同一份草稿管理。
 
 ```tsx

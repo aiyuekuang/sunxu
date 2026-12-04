@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { Spacing } from '../theme/tokens';
 import { ActionButton } from './ActionButton';
 import { BottomSheet } from './BottomSheet';
@@ -14,6 +14,7 @@ import {
   useFilterScope,
 } from './FilterOptionSupport';
 import { FilterQuickControl } from './FilterQuickControl';
+import { FullScreenModal } from './FullScreenModal';
 import { GroupedChipSelectField, type GroupedChipSelectOptionGroup } from './GroupedChipSelectField';
 
 export interface QuickMultiSelectFilterProps {
@@ -66,6 +67,7 @@ export function QuickMultiSelectFilter({
   const { scope, isCurrentScope } = useFilterScope(scopeKey);
   const [draft, setDraft] = useState<{ scope: typeof scope; value: string[] } | null>(null);
   const [searchText, setSearchText] = useState('');
+  const [useFullScreen, setUseFullScreen] = useState(false);
   const page = useFilterOptionPage();
   const activeDraft = draft?.scope === scope ? draft : null;
   const optionsByValue = useMemo(
@@ -87,7 +89,8 @@ export function QuickMultiSelectFilter({
     knownLabels.current = { scope, labels };
   }, [activeDraft, optionsByValue, scope, value]);
 
-  const showSearch = canSearchFilterOptions(searchable, optionsByValue.size);
+  const searchAvailable = canSearchFilterOptions(searchable, optionsByValue.size);
+  const showSearch = useFullScreen && searchAvailable;
   const query = showSearch ? searchText.trim().toLowerCase() : '';
   const matchingGroups = useMemo(() => query
     ? groups.map((group) => ({
@@ -123,6 +126,7 @@ export function QuickMultiSelectFilter({
     if (!isCurrentScope()) return;
     setSearchText('');
     page.reset();
+    setUseFullScreen(searchAvailable || (searchable !== false && loading === true));
     setDraft({ scope, value });
   };
   const changeSearch = (text: string) => {
@@ -131,7 +135,9 @@ export function QuickMultiSelectFilter({
     page.reset();
   };
   const close = () => {
-    if (isCurrentScope()) setDraft(null);
+    if (!isCurrentScope()) return;
+    if (useFullScreen) Keyboard.dismiss();
+    setDraft(null);
   };
   const changeDraft = (next: string[]) => {
     if (!isCurrentScope()) return;
@@ -143,6 +149,8 @@ export function QuickMultiSelectFilter({
     close();
   };
 
+  const FilterModal = useFullScreen ? FullScreenModal : BottomSheet;
+
   return (
     <>
       <FilterQuickControl
@@ -153,12 +161,12 @@ export function QuickMultiSelectFilter({
         onPress={open}
         accessibilityLabel={value.length > 0 ? `${accessibilityLabel}，已选 ${value.length} 项` : accessibilityLabel}
       />
-      <BottomSheet
+      <FilterModal
         visible={activeDraft !== null}
         title={accessibilityLabel}
         subtitle={activeDraft?.value.length ? `已选 ${activeDraft.value.length} 项` : undefined}
         onClose={close}
-        avoidKeyboard={showSearch}
+        avoidKeyboard={useFullScreen}
         footer={(
           <View style={styles.actions}>
             <ActionButton variant="text" style={styles.button} onPress={() => changeDraft([])}>重置</ActionButton>
@@ -193,7 +201,7 @@ export function QuickMultiSelectFilter({
             <FilterOptionShowMore label={filter.label} onPress={page.showMore} />
           )}
         </View>
-      </BottomSheet>
+      </FilterModal>
     </>
   );
 }

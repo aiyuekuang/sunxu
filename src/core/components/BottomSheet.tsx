@@ -6,7 +6,7 @@ import {
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BackHandler,
   Dimensions,
@@ -135,6 +135,9 @@ export function BottomSheet({
   const sheetRef = useRef<BottomSheetModal>(null);
   // 区分"由 visible prop 触发的关闭"和"用户手势触发的关闭"
   const closedByPropRef = useRef(false);
+  const wasVisibleRef = useRef(false);
+  const closingRef = useRef(!visible);
+  const restoreFrameRef = useRef<number | null>(null);
   const modalRequestClose = useModalRequestCloseContext();
 
   const snapPoints = useMemo(() => [`${Math.round(maxHeightRatio * 100)}%`], [maxHeightRatio]);
@@ -142,6 +145,27 @@ export function BottomSheet({
     () => Dimensions.get('window').height * maxHeightRatio,
     [maxHeightRatio],
   );
+
+  const cancelKeyboardRestore = useCallback(() => {
+    if (restoreFrameRef.current === null) return;
+    cancelAnimationFrame(restoreFrameRef.current);
+    restoreFrameRef.current = null;
+  }, []);
+
+  const stopKeyboardRestore = useCallback(() => {
+    closingRef.current = true;
+    cancelKeyboardRestore();
+  }, [cancelKeyboardRestore]);
+
+  useLayoutEffect(() => {
+    if (visible) {
+      if (!wasVisibleRef.current) closingRef.current = false;
+    } else {
+      stopKeyboardRestore();
+      if (wasVisibleRef.current && avoidKeyboard) Keyboard.dismiss();
+    }
+    wasVisibleRef.current = visible;
+  }, [avoidKeyboard, stopKeyboardRestore, visible]);
 
   useEffect(() => {
     if (visible) {
@@ -157,53 +181,64 @@ export function BottomSheet({
     () => () => {
       // BottomSheetModal 通过 portal 渲染，父组件直接卸载时需要主动 dismiss，
       // 否则弹层可能残留在当前页面上方。
+      stopKeyboardRestore();
       closedByPropRef.current = true;
       sheetRef.current?.dismiss();
     },
-    [],
+    [stopKeyboardRestore],
   );
+
+  const handleClose = useCallback(() => {
+    if (closeDisabled) return;
+    stopKeyboardRestore();
+    if (avoidKeyboard) Keyboard.dismiss();
+    onClose();
+  }, [avoidKeyboard, closeDisabled, onClose, stopKeyboardRestore]);
 
   // Android 返回键关闭弹窗（gorhom 不内置此行为）
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (closeDisabled) return true;
-      onClose();
+      handleClose();
       return true;
     });
     return () => sub.remove();
-  }, [closeDisabled, visible, onClose]);
+  }, [handleClose, visible]);
 
   useEffect(() => {
     if (!visible || !modalRequestClose) return;
-    return modalRequestClose.registerRequestCloseHandler(() => {
-      if (!closeDisabled) onClose();
-    });
-  }, [closeDisabled, visible, modalRequestClose, onClose]);
+    return modalRequestClose.registerRequestCloseHandler(handleClose);
+  }, [handleClose, visible, modalRequestClose]);
 
   useEffect(() => {
     if (!visible || !avoidKeyboard || Platform.OS !== 'android') return;
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      // Android 某些 ROM 下键盘收起后会停留在临时高度，手动回到初始 snap 点兜底。
-      requestAnimationFrame(() => {
-        sheetRef.current?.snapToIndex(0);
+      if (closingRef.current) return;
+      cancelKeyboardRestore();
+      // Only restore the sheet height while the same presentation is open.
+      restoreFrameRef.current = requestAnimationFrame(() => {
+        restoreFrameRef.current = null;
+        if (!closingRef.current) sheetRef.current?.snapToIndex(0);
       });
     });
-    return () => sub.remove();
-  }, [visible, avoidKeyboard]);
+    return () => {
+      sub.remove();
+      cancelKeyboardRestore();
+    };
+  }, [visible, avoidKeyboard, cancelKeyboardRestore]);
 
   const handleDismiss = useCallback(() => {
+    stopKeyboardRestore();
     // 手势下滑关闭时同步 visible 状态；prop 触发的关闭不重复调用
     if (!closedByPropRef.current) {
       onClose();
     }
     onDismiss?.();
-  }, [onClose, onDismiss]);
+  }, [onClose, onDismiss, stopKeyboardRestore]);
 
-  const handleClose = useCallback(() => {
-    if (closeDisabled) return;
-    onClose();
-  }, [closeDisabled, onClose]);
+  const handleAnimate = useCallback((_fromIndex: number, toIndex: number) => {
+    if (toIndex === -1) stopKeyboardRestore();
+  }, [stopKeyboardRestore]);
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -213,9 +248,10 @@ export function BottomSheet({
         appearsOnIndex={0}
         opacity={0.45}
         pressBehavior={closeDisabled ? 'none' : 'close'}
+        onPress={closeDisabled ? undefined : stopKeyboardRestore}
       />
     ),
-    [closeDisabled],
+    [closeDisabled, stopKeyboardRestore],
   );
 
   const headerEl = (
@@ -301,6 +337,7 @@ export function BottomSheet({
       enablePanDownToClose={!closeDisabled}
       enableContentPanningGesture={enableContentPanningGesture}
       stackBehavior="push"
+      onAnimate={handleAnimate}
       onDismiss={handleDismiss}
       backdropComponent={renderBackdrop}
       backgroundStyle={[styles.sheet, { backgroundColor: colors.surface }]}
