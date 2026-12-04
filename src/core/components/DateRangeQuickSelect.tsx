@@ -8,62 +8,62 @@ export type DateRangeValue = [startDate: string, endDate: string];
 export interface DateRangePreset {
   key: string;
   label: string;
-  getRange: () => DateRangeValue;
+  getRange: (referenceDay?: Dayjs) => DateRangeValue;
 }
 
 export const defaultDateRangePresets = [
-  { key: 'today', label: '今天', getRange: () => range(dayjs(), dayjs()) },
+  { key: 'today', label: '今天', getRange: (day = dayjs()) => range(day, day) },
   {
     key: 'yesterday',
     label: '昨天',
-    getRange: () => {
-      const yesterday = dayjs().subtract(1, 'day');
+    getRange: (day = dayjs()) => {
+      const yesterday = day.subtract(1, 'day');
       return range(yesterday, yesterday);
     },
   },
   {
     key: 'this-week',
     label: '本周',
-    getRange: () => {
-      const start = mondayOf(dayjs());
+    getRange: (day = dayjs()) => {
+      const start = mondayOf(day);
       return range(start, start.add(6, 'day'));
     },
   },
   {
     key: 'last-week',
     label: '上周',
-    getRange: () => {
-      const start = mondayOf(dayjs().subtract(7, 'day'));
+    getRange: (day = dayjs()) => {
+      const start = mondayOf(day.subtract(7, 'day'));
       return range(start, start.add(6, 'day'));
     },
   },
   {
     key: 'last-7-days',
     label: '近7天',
-    getRange: () => range(dayjs().subtract(6, 'day'), dayjs()),
+    getRange: (day = dayjs()) => range(day.subtract(6, 'day'), day),
   },
   {
     key: 'last-30-days',
     label: '近30天',
-    getRange: () => range(dayjs().subtract(29, 'day'), dayjs()),
+    getRange: (day = dayjs()) => range(day.subtract(29, 'day'), day),
   },
   {
     key: 'this-month',
     label: '本月',
-    getRange: () => range(dayjs().startOf('month'), dayjs().endOf('month')),
+    getRange: (day = dayjs()) => range(day.startOf('month'), day.endOf('month')),
   },
   {
     key: 'last-month',
     label: '上月',
-    getRange: () => {
-      const start = dayjs().subtract(1, 'month').startOf('month');
+    getRange: (day = dayjs()) => {
+      const start = day.subtract(1, 'month').startOf('month');
       return range(start, start.endOf('month'));
     },
   },
   {
     key: 'this-year',
     label: '本年度',
-    getRange: () => range(dayjs().startOf('year'), dayjs()),
+    getRange: (day = dayjs()) => range(day.startOf('year'), day),
   },
 ] as const satisfies readonly DateRangePreset[];
 

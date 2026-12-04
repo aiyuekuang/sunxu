@@ -4,9 +4,8 @@ import { FontSize, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { AppText } from './AppText';
 import { ChipSelectField, type ChipOption, type ChipSelectFieldProps } from './ChipSelectField';
-import { EmptyState } from './EmptyState';
+import { FilterOptionFeedback } from './FilterOptionSupport';
 import { FormLabel } from './FormLabel';
-import { InlineLoading } from './LoadingView';
 import { SelectableChip } from './SelectableChip';
 
 export interface GroupedChipSelectOptionGroup {
@@ -22,6 +21,7 @@ export interface GroupedChipSelectFieldProps {
   onChange: (value: string[]) => void;
   loading?: boolean;
   error?: string | null;
+  onRetry?: () => void;
   emptyText?: string;
   disabled?: boolean;
   /** Presentation of the selectable options inside each group. */
@@ -38,6 +38,7 @@ export function GroupedChipSelectField({
   onChange,
   loading = false,
   error,
+  onRetry,
   emptyText = '暂无可选项',
   disabled,
   presentation,
@@ -66,11 +67,10 @@ export function GroupedChipSelectField({
           )}
         </View>
       ) : null}
-      {loading && <InlineLoading color={colors.primary} />}
-      {error && <EmptyState variant="inline" tone="error" title={error} />}
-      {!loading && !error && groups.length === 0 && (
-        <EmptyState variant="inline" title={emptyText} />
-      )}
+      <FilterOptionFeedback
+        state={{ loading, error, onRetry }}
+        emptyText={groups.length === 0 ? emptyText : undefined}
+      />
       {!loading && !error && compact && activeGroup && (
         <>
           <View style={styles.categoryRow}>

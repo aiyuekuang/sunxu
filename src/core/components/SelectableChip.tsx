@@ -33,6 +33,8 @@ export interface SelectableChipProps {
   suffix?: React.ReactNode;
   /** sm=列表/弹层内的紧凑筛选胶囊；md=表单/设置卡内的常规选择胶囊 */
   size?: 'sm' | 'md';
+  /** Permit a constrained option label to wrap instead of truncating. */
+  multiline?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -59,6 +61,7 @@ export function SelectableChip({
   hitSlop,
   suffix,
   size = 'sm',
+  multiline = false,
   style,
   testID,
 }: SelectableChipProps) {
@@ -99,10 +102,14 @@ export function SelectableChip({
           style,
         ]}
       >
-        <View style={styles.content}>
+        <View style={[styles.content, multiline && styles.wrappedContent]}>
           <Text
-            style={[styles.chipText, { color: selected ? selectedTextColor : color ?? colors.textSecondary }]}
-            numberOfLines={1}
+            style={[
+              styles.chipText,
+              multiline && styles.wrappedText,
+              { color: selected ? selectedTextColor : color ?? colors.textSecondary },
+            ]}
+            numberOfLines={multiline ? undefined : 1}
           >
             {label}
           </Text>
@@ -137,5 +144,7 @@ const styles = StyleSheet.create({
     fontSize: FontSize.xs,
     fontWeight: '500',
   },
+  wrappedText: { flexShrink: 1, textAlign: 'center' },
+  wrappedContent: { maxWidth: '100%' },
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
 });

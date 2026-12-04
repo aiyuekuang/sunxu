@@ -297,6 +297,7 @@ const catalogFilters = [
     rendererKey: 'quickMultiSelect',
     props: {
       accessibilityLabel: '选择主题',
+      searchable: true,
       groups: [
         {
           key: 'work',
@@ -389,13 +390,22 @@ const catalogFilters = [
   },
   {
     type: 'option',
-    placement: 'advanced',
+    placement: 'quick',
     key: 'owner',
     label: '负责人',
     options: [
       { label: '林经理', value: 'lin' },
       { label: '陈女士', value: 'chen' },
       { label: '周先生', value: 'zhou' },
+      { label: '王女士', value: 'wang' },
+      { label: '赵经理', value: 'zhao' },
+      { label: '韩女士', value: 'han' },
+      { label: '刘先生', value: 'liu' },
+      { label: '杨经理', value: 'yang' },
+      { label: '吴女士', value: 'wu' },
+      { label: '孙先生', value: 'sun' },
+      { label: '郭女士', value: 'guo' },
+      { label: '许经理', value: 'xu' },
     ],
   },
   {

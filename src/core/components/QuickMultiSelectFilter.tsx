@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Spacing } from '../theme/tokens';
 import { ActionButton } from './ActionButton';
 import { BottomSheet } from './BottomSheet';
 import type { FilterRendererContext } from './FilterBar';
+import { canSearchFilterOptions, FilterOptionSearch, matchesFilterOption, useFilterScope } from './FilterOptionSupport';
 import { FilterQuickControl } from './FilterQuickControl';
 import { GroupedChipSelectField, type GroupedChipSelectOptionGroup } from './GroupedChipSelectField';
 
@@ -17,6 +18,9 @@ export interface QuickMultiSelectFilterProps {
   scopeKey?: string | null;
   emptyText?: string;
   loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  searchable?: boolean;
 }
 
 export function encodeMultiSelectFilterValue(value: string[]): string | undefined {
@@ -45,23 +49,70 @@ export function QuickMultiSelectFilter({
   scopeKey,
   emptyText,
   loading,
+  error,
+  onRetry,
+  searchable,
 }: QuickMultiSelectFilterProps) {
   const encodedValue = filter.values[valueKey];
   const value = useMemo(() => decodeMultiSelectFilterValue(encodedValue), [encodedValue]);
-  const [draft, setDraft] = useState<{ scopeKey: string | null | undefined; value: string[] } | null>(null);
-  const activeDraft = draft?.scopeKey === scopeKey ? draft : null;
+  const { scope, isCurrentScope } = useFilterScope(scopeKey);
+  const [draft, setDraft] = useState<{ scope: typeof scope; value: string[] } | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const activeDraft = draft?.scope === scope ? draft : null;
+  const optionsByValue = useMemo(
+    () => new Map(groups.flatMap((group) => group.options.map((option) => [option.value, option.label]))),
+    [groups],
+  );
+  const knownLabels = useRef<{ scope: typeof scope; labels: Map<string, string> }>({
+    scope,
+    labels: new Map(),
+  });
 
-  useEffect(() => {
-    setDraft(null);
-  }, [scopeKey]);
+  useLayoutEffect(() => {
+    const previousLabels = knownLabels.current.scope === scope ? knownLabels.current.labels : new Map<string, string>();
+    const labels = new Map<string, string>();
+    for (const id of [...value, ...(activeDraft?.value ?? [])]) {
+      const label = optionsByValue.get(id) ?? previousLabels.get(id);
+      if (label) labels.set(id, label);
+    }
+    knownLabels.current = { scope, labels };
+  }, [activeDraft, optionsByValue, scope, value]);
 
-  const open = () => setDraft({ scopeKey, value });
-  const close = () => setDraft(null);
+  const showSearch = canSearchFilterOptions(searchable, optionsByValue.size);
+  const query = showSearch ? searchText.trim().toLowerCase() : '';
+  const matchingGroups = useMemo(() => query
+    ? groups.map((group) => ({
+        ...group,
+        options: group.options.filter((option) => matchesFilterOption(query, group.label, option.label, option.value)),
+      })).filter((group) => group.options.length > 0)
+    : groups, [groups, query]);
+  const unavailable = activeDraft && !loading && !error
+    ? activeDraft.value.filter((id) => !optionsByValue.has(id))
+    : [];
+  const unavailableGroups = unavailable.length ? [{
+    key: 'unavailable',
+    label: '已选失效项',
+    options: unavailable.map((id) => ({
+      value: id,
+      label: (knownLabels.current.scope === scope ? knownLabels.current.labels.get(id) : undefined)
+        ?? `编号 ${id.slice(-8)}`,
+    })),
+  }] : [];
+
+  const open = () => {
+    if (!isCurrentScope()) return;
+    setSearchText('');
+    setDraft({ scope, value });
+  };
+  const close = () => {
+    if (isCurrentScope()) setDraft(null);
+  };
   const changeDraft = (next: string[]) => {
-    setDraft((current) => current && current.scopeKey === scopeKey ? { scopeKey, value: next } : current);
+    if (!isCurrentScope()) return;
+    setDraft((current) => current?.scope === scope ? { scope, value: next } : current);
   };
   const apply = () => {
-    if (!activeDraft) return;
+    if (!isCurrentScope() || !activeDraft) return;
     filter.setValues({ [valueKey]: encodeMultiSelectFilterValue(activeDraft.value) });
     close();
   };
@@ -81,6 +132,7 @@ export function QuickMultiSelectFilter({
         title={accessibilityLabel}
         subtitle={activeDraft?.value.length ? `已选 ${activeDraft.value.length} 项` : undefined}
         onClose={close}
+        avoidKeyboard={showSearch}
         footer={(
           <View style={styles.actions}>
             <ActionButton variant="text" style={styles.button} onPress={() => changeDraft([])}>重置</ActionButton>
@@ -89,20 +141,36 @@ export function QuickMultiSelectFilter({
           </View>
         )}
       >
-        <GroupedChipSelectField
-          groups={groups}
-          presentation="filter"
-          value={activeDraft?.value ?? []}
-          onChange={changeDraft}
-          emptyText={emptyText}
-          loading={loading}
-        />
+        <View style={styles.options}>
+          {showSearch && (
+            <FilterOptionSearch label={filter.label} value={searchText} onChangeText={setSearchText} />
+          )}
+          {unavailableGroups.length > 0 && (
+            <GroupedChipSelectField
+              groups={unavailableGroups}
+              presentation="filter"
+              value={activeDraft?.value ?? []}
+              onChange={changeDraft}
+            />
+          )}
+          <GroupedChipSelectField
+            groups={matchingGroups}
+            presentation="filter"
+            value={activeDraft?.value ?? []}
+            onChange={changeDraft}
+            emptyText={query ? '没有匹配的选项' : emptyText}
+            loading={loading}
+            error={error}
+            onRetry={onRetry ? () => { if (isCurrentScope()) onRetry(); } : undefined}
+          />
+        </View>
       </BottomSheet>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  options: { gap: Spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   button: { flexGrow: 1 },
 });

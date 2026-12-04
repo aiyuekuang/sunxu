@@ -622,7 +622,7 @@ Tel App 已改用以上契约，并将列表/表单/工作台容器、错误边�
 
 ## FilterBar 日期范围快捷区间
 
-- `date_range.presets` 接收 `DateRangePreset[]`，每项提供唯一的 `key`、显示名称和返回 `YYYY-MM-DD` 起止日的 `getRange`。省略时使用 `defaultDateRangePresets`，传空数组时隐藏快捷区间。宿主可让工具栏和高级筛选共用业务区间定义。
+- `date_range.presets` 接收 `DateRangePreset[]`，每项提供唯一的 `key`、显示名称和返回 `YYYY-MM-DD` 起止日的 `getRange`。省略时使用 `defaultDateRangePresets`，传空数组时隐藏快捷区间。宿主可让工具栏和高级筛选共用业务区间定义。默认区间的 `getRange` 可接收宿主选定的参考日期，以统一业务时区口径。
 - `date_range.presetKey` 指定存放快捷区间标识的值键。选快捷区间时与起止日一同写入草稿，手动修改日期时清除该标识。这样即使多个区间的起止日相同，也能保持所选区间的高亮。`DateRangeQuickSelect.onSelect` 的第二个参数是所选区间的 `key`。
 - `date_range.initialValue` 可在尚未应用高级日期时预填当前查询的起止日和可选快捷区间。预填仅在打开时生效，原样应用不提交该条件，不增加高级筛选计数。草稿继续使用统一的日期校验、重置、关闭和应用行为。
 - 日期快捷项、普通高级选项和 `quickMultiSelect` 的分组多选项共用 `SelectableChip` 及同一套筛选选项样式。标准外观使用 `Radius.sm`（6dp），选项可见高度至少 40dp，平台触控尺寸由 `SelectableChip` 提供。`ChipSelectField` 和 `GroupedChipSelectField` 通过 `presentation="filter"` 使用该样式。Catalog 的「组件 → FilterBar」可对照「高级筛选」中的日期与普通选项，以及「主题」里的分组多选项。
@@ -648,6 +648,13 @@ const cityFilter = (options: FilterOption[]): ListFilterConfig => ({
 ```
 
 Catalog「组件 → FilterBar → 高级筛选」的「城市」展示两行折叠和选中项保留。
+
+## FilterBar 候选搜索与筛选范围
+
+- 快捷和高级单选项支持 `searchable`。默认在候选超过 10 项时开启，宿主可按字段显式开启或关闭。搜索匹配名称和编号。开启搜索的快捷选项使用全屏选择面板，点选即应用。高级选项在面板内搜索、折叠和编辑，点击「应用」提交草稿。
+- 可传入 `optionState: { loading, error, onRetry }` 表达候选请求状态。加载失败显示重试入口。候选成功更新后，失效的已选值可单独清除，其他已选条件继续保留。
+- 切换所属公司或查询目录时，宿主可更新 `FilterBar.scopeKey`，关闭打开的快捷和高级面板并放弃旧草稿。宿主负责更新已应用的筛选及公司范围。启用筛选记忆时，`storageKey` 由宿主按保存范围指定。
+- Catalog「组件 → FilterBar」中的「负责人」展示快速面板按人名搜索和点选。「高级筛选 → 城市」展示组内搜索、展开和应用。
 
 ## 2026-12-04 FilterBar 注册式自定义筛选
 
@@ -736,9 +743,10 @@ Catalog 的「表单」页提供使用模拟数据的可编辑示例，包含标
 
 ## GroupedChipSelectField 与 QuickMultiSelectFilter
 
-- `GroupedChipSelectField` 接收有标题的选项组、受控字符串数组和 `onChange`。各组选项使用 `ChipSelectField` 的多选复选语义和 `overflow="wrap"`。`compact` 只展开当前组，切换组时保留其他组的勾选。宿主可传入 `loading`、`error`、`emptyText` 和 `disabled`。
+- `GroupedChipSelectField` 接收有标题的选项组、受控字符串数组和 `onChange`。各组选项使用 `ChipSelectField` 的多选复选语义和 `overflow="wrap"`。`compact` 只展开当前组，切换组时保留其他组的勾选。宿主可传入 `loading`、`error`、`onRetry`、`emptyText` 和 `disabled`。
 - 在 `FilterBar` 或 `ListFilterToolbar` 接入分组多选快捷条件时，通过 `filterFieldComponents` 注册 `quickMultiSelect`。`props.groups` 提供候选分组，`accessibilityLabel` 提供快捷入口读屏名称和弹层标题。默认绑定该条件的单个值键，也可通过 `valueKey` 明确指定。宿主通过 `encodeMultiSelectFilterValue` 和 `decodeMultiSelectFilterValue` 在筛选配置的字符串值和业务使用的 ID 数组之间转换。空数组清除该值。
 - 快捷入口显示已应用数量。打开时回填当前值，底部「重置」只清草稿，「应用」才更新筛选值，取消、关闭或改变 `scopeKey` 放弃草稿。候选查询、权限与列表请求由宿主管理。
+- `quickMultiSelect` 支持 `searchable`、`loading`、`error` 和 `onRetry`。搜索匹配分组、选项名称和编号，并保留其他已勾选项。候选请求成功后，已选但失效的值在「已选失效项」内逐项取消。加载或失败时保留当前勾选。
 
 ```tsx
 import { filterFieldComponents, type ListFilterConfig } from 'sunxu/core';

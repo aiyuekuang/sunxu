@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   useCallback,
@@ -9,14 +8,13 @@ import React, {
   useState,
 } from 'react';
 import {
-  Dimensions,
   Modal,
   Pressable,
   Platform,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
+  useWindowDimensions,
   type TextInputProps,
 } from 'react-native';
 import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Radius, Spacing } from '../theme/tokens';
@@ -27,7 +25,9 @@ import { DatePickerField } from './DatePickerField';
 import { DateRangeQuickSelect, type DateRangePreset, type DateRangeValue } from './DateRangeQuickSelect';
 import { FilterActionButton } from './FilterActionButton';
 import { FilterOptionGroup } from './FilterOptionGroup';
+import { canSearchFilterOptions, useFilterScope, type FilterOptionAvailability } from './FilterOptionSupport';
 import { FilterQuickControl } from './FilterQuickControl';
+import { FilterQuickOptionRow, FilterQuickOptions } from './FilterQuickOptions';
 import { FormField } from './FormField';
 import { FullScreenModal } from './FullScreenModal';
 import { SwitchControl } from './SwitchControl';
@@ -40,8 +40,16 @@ export interface FilterOption {
   value: string;
 }
 
+export type { FilterOptionAvailability } from './FilterOptionSupport';
+
+interface SearchableFilterOptions {
+  /** Show search automatically when more than ten choices are available. */
+  searchable?: boolean;
+  optionState?: FilterOptionAvailability;
+}
+
 /** @deprecated Use `OptionFilterConfig` with `placement: 'quick'`. */
-export interface FilterConfig {
+export interface FilterConfig extends SearchableFilterOptions {
   key: string;
   label: string;
   options: FilterOption[];
@@ -101,7 +109,7 @@ export function isTextFilter(f: AdvancedFilterConfig): f is TextFilterConfig {
 export type FilterPlacement = 'tab' | 'quick' | 'advanced';
 
 /** Quick dropdown filters can optionally hide their "all" choice. */
-export interface QuickOptionFilterConfig {
+export interface QuickOptionFilterConfig extends SearchableFilterOptions {
   /** Optional for compatibility with host filter configs created before the unified API. */
   type?: 'option';
   key: string;
@@ -116,7 +124,7 @@ export interface QuickOptionFilterConfig {
 }
 
 /** Advanced option groups wrap by default and can opt into a collapsible grid. */
-export interface AdvancedOptionFilterConfig {
+export interface AdvancedOptionFilterConfig extends SearchableFilterOptions {
   /** Optional for compatibility with host filter configs created before the unified API. */
   type?: 'option';
   key: string;
@@ -233,6 +241,8 @@ interface FilterBarCommonProps {
   values: Record<string, string | undefined>;
   /** 筛选变化回调 */
   onChange: (values: Record<string, string | undefined>) => void;
+  /** Close open pickers and discard drafts when the host's query scope changes. */
+  scopeKey?: string | null;
   /** 持久化 key，传入后支持"记住筛选"（如 'equipment'） */
   storageKey?: string;
   /** 隐藏内联的高级筛选按钮（由外部通过 ref 触发） */
@@ -339,6 +349,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     advancedExtraActiveKeys = advancedExtraKeys,
     values,
     onChange,
+    scopeKey,
     storageKey,
     hideAdvancedButton = false,
     renderHeader,
@@ -366,16 +377,42 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     return unifiedFilters.filter((filter) => filter.placement === 'advanced');
   }, [legacyAdvancedFilters, unifiedFilters]);
   const { colors } = useTheme();
-  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
-  const [advancedVisible, setAdvancedVisible] = useState(false);
+  const { height: windowHeight } = useWindowDimensions();
+  const { scope, isCurrentScope } = useFilterScope(scopeKey);
+  const [dropdown, setDropdown] = useState<{ key: string; scope: typeof scope; top?: number } | null>(null);
+  const activeDropdown = dropdown?.scope === scope ? dropdown : null;
+  const dropdownFilter = activeDropdown
+    ? quickFilters.find((filter): filter is FilterConfig =>
+        filter.key === activeDropdown.key && !isCustomFilter(filter))
+    : undefined;
+  const [advancedScope, setAdvancedScope] = useState<typeof scope | null>(null);
+  const advancedVisible = advancedScope === scope;
   const [advancedSession, setAdvancedSession] = useState(0);
   const [savePreference, setSavePreference] = useState<{ key: string; enabled: boolean }>();
   const savePreferenceReady = savePreference !== undefined && savePreference.key === storageKey;
   const saveEnabled = savePreferenceReady && savePreference.enabled;
   const [localAdvanced, setLocalAdvanced] = useState<FilterValues>({});
+  const updateAdvanced = useCallback((update: React.SetStateAction<FilterValues>) => {
+    if (advancedVisible && isCurrentScope()) setLocalAdvanced(update);
+  }, [advancedVisible, isCurrentScope]);
   const dateRangePrefills = useRef<FilterValues[]>([]);
   const quickRowRef = useRef<View>(null);
-  const [dropdownTop, setDropdownTop] = useState(140);
+  const quickOpenRequest = useRef(0);
+  const dropdownHeight = Math.min(300, windowHeight * 0.5);
+  const dropdownViewport = (filter: FilterConfig) => Math.min(
+    dropdownHeight,
+    (filter.options.length + (filter.includeAllOption === false ? 0 : 1)) * FILTER_ROW_TOUCH_TARGET + Spacing.xs,
+  );
+  const viewportTooShort = activeDropdown?.top !== undefined && dropdownFilter
+    && activeDropdown.top + dropdownViewport(dropdownFilter) > windowHeight;
+  const showQuickSheet = dropdownFilter && (
+    activeDropdown?.top === undefined || viewportTooShort || Boolean(dropdownFilter.optionState)
+    || canSearchFilterOptions(dropdownFilter.searchable, dropdownFilter.options.length)
+  );
+  const guardedOptionState = (state?: FilterOptionAvailability): FilterOptionAvailability | undefined =>
+    state?.onRetry
+      ? { ...state, onRetry: () => { if (isCurrentScope()) state.onRetry?.(); } }
+      : state;
   const advancedDateRangeInvalid = useMemo(
     () =>
       advancedFilters.some((filter) => {
@@ -405,7 +442,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
       for (const key of getFilterValueKeys(filter)) {
         (excluded ? excludedKeys : persistableKeys).add(key);
       }
-      if ('options' in filter) {
+      if ('options' in filter && !filter.optionState?.loading && !filter.optionState?.error) {
         optionSets.set(filter.key, new Set(filter.options.map((option) => option.value)));
       }
     }
@@ -457,12 +494,12 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     (async () => {
       try {
         await storageWrites.current;
-        if (cancelled) return;
+        if (cancelled || !isCurrentScope()) return;
         const [saved, flag] = await Promise.all([
           AsyncStorage.getItem(STORAGE_PREFIX + storageKey),
           AsyncStorage.getItem(SAVE_FLAG_PREFIX + storageKey),
         ]);
-        if (cancelled) return;
+        if (cancelled || !isCurrentScope()) return;
         const shouldSave = flag === '1';
         setSavePreference({ key: storageKey, enabled: shouldSave });
         onSaveEnabledChangeRef.current?.(shouldSave);
@@ -487,18 +524,18 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
           }
         }
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && isCurrentScope()) {
           setSavePreference({ key: storageKey, enabled: false });
           reportStorageError(error);
         }
       } finally {
-        if (!cancelled) onHydratedRef.current?.();
+        if (!cancelled && isCurrentScope()) onHydratedRef.current?.();
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [reportStorageError, storageKey]);
+  }, [isCurrentScope, reportStorageError, storageKey]);
 
   const serializeFilterValues = useCallback((vals: FilterValues) => JSON.stringify(
     Object.fromEntries(Object.entries(vals).filter(([key, value]) => value && persistableKeys.has(key))),
@@ -513,28 +550,55 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     [storageKey, saveEnabled, queueStorageWrite, serializeFilterValues],
   );
 
-  // 快捷筛选点击
+  const closeQuick = useCallback(() => {
+    if (!isCurrentScope()) return;
+    quickOpenRequest.current++;
+    setDropdown(null);
+  }, [isCurrentScope]);
+
   const handleQuickSelect = useCallback(
-    (filter: FilterConfig, value: string) => {
+    (filter: FilterConfig, value: string | undefined) => {
+      if (!isCurrentScope()) return;
       const { key } = filter;
-      if (filter.clearOnReselect === false && values[key] === value) {
-        setActiveDropdown(null);
+      const currentValues = valuesRef.current;
+      if (value !== undefined && filter.clearOnReselect === false && currentValues[key] === value) {
+        closeQuick();
         return;
       }
       const canClear = filter.includeAllOption !== false;
       const newValues = {
-        ...values,
-        [key]: values[key] === value && canClear ? undefined : value,
+        ...currentValues,
+        [key]: currentValues[key] === value && canClear ? undefined : value,
       };
-      onChange(newValues);
+      onChangeRef.current(newValues);
       persistValues(newValues);
-      setActiveDropdown(null);
+      closeQuick();
     },
-    [values, onChange, persistValues],
+    [closeQuick, isCurrentScope, persistValues],
   );
 
+  const openQuick = (filter: FilterConfig) => {
+    if (!isCurrentScope()) return;
+    const request = ++quickOpenRequest.current;
+    const session = { key: filter.key, scope };
+    if (canSearchFilterOptions(filter.searchable, filter.options.length) || filter.optionState) {
+      setDropdown(session);
+      return;
+    }
+    quickRowRef.current?.measure((_x, _y, _width, height, _pageX, pageY) => {
+      if (!isCurrentScope() || quickOpenRequest.current !== request) return;
+      const top = pageY + height;
+      setDropdown(top + dropdownViewport(filter) <= windowHeight ? { ...session, top } : session);
+    });
+  };
+
   // 高级筛选
+  const closeAdvanced = useCallback(() => {
+    if (isCurrentScope()) setAdvancedScope(null);
+  }, [isCurrentScope]);
+
   const openAdvanced = useCallback(() => {
+    if (!isCurrentScope()) return;
     const advVals = Object.fromEntries([...advancedValueKeys].map((key) => [key, values[key]]));
     dateRangePrefills.current = [];
     for (const filter of advancedFilters) {
@@ -549,12 +613,12 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     }
     setLocalAdvanced(advVals);
     setAdvancedSession((session) => session + 1);
-    setAdvancedVisible(true);
-  }, [advancedFilters, advancedValueKeys, values]);
+    setAdvancedScope(scope);
+  }, [advancedFilters, advancedValueKeys, isCurrentScope, scope, values]);
 
   const handleAdvancedApply = useCallback(() => {
-    if (advancedDateRangeInvalid) return;
-    const newValues = { ...values };
+    if (!isCurrentScope() || !advancedVisible || advancedDateRangeInvalid) return;
+    const newValues = { ...valuesRef.current };
     const unchangedPrefillKeys = new Set(dateRangePrefills.current.flatMap((prefill) => {
       const keys = Object.keys(prefill);
       return keys.every((key) => localAdvanced[key] === prefill[key]) ? keys : [];
@@ -565,26 +629,28 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
       if (value) newValues[key] = value;
       else delete newValues[key];
     }
-    onChange(newValues);
+    onChangeRef.current(newValues);
     persistValues(newValues);
-    setAdvancedVisible(false);
+    closeAdvanced();
   }, [
     advancedValueKeys,
-    values,
+    advancedVisible,
+    closeAdvanced,
+    isCurrentScope,
     localAdvanced,
-    onChange,
     persistValues,
     advancedDateRangeInvalid,
   ]);
 
   const handleAdvancedReset = useCallback(() => {
+    if (!isCurrentScope() || !advancedVisible) return;
     setLocalAdvanced({});
     onResetAll?.();
-  }, [onResetAll]);
+  }, [advancedVisible, isCurrentScope, onResetAll]);
 
   const handleSaveToggle = useCallback(
     (enabled: boolean) => {
-      if (!storageKey) return;
+      if (!isCurrentScope() || !storageKey) return;
       setSavePreference({ key: storageKey, enabled });
       onSaveEnabledChange?.(enabled);
       const snapshot = enabled ? serializeFilterValues(values) : undefined;
@@ -600,7 +666,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
         }
       });
     },
-    [storageKey, values, onSaveEnabledChange, queueStorageWrite, serializeFilterValues],
+    [isCurrentScope, storageKey, values, onSaveEnabledChange, queueStorageWrite, serializeFilterValues],
   );
 
   const advancedActiveCount =
@@ -649,6 +715,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
       placement: filter.placement,
       values: Object.fromEntries(keys.map((key) => [key, source[key]])),
       setValues: (patch) => {
+        if (!isCurrentScope()) return;
         const entries = Object.entries(patch).filter(([key, value]) =>
           keys.includes(key) && (value === undefined || typeof value === 'string'),
         );
@@ -659,7 +726,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
           onChangeRef.current(next);
           persistValues(next);
         } else {
-          setLocalAdvanced((current) => ({ ...current, ...changes }));
+          updateAdvanced((current) => ({ ...current, ...changes }));
         }
       },
     };
@@ -699,28 +766,23 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
 
             {quickFilters.map((filter) => {
               if (isCustomFilter(filter)) {
-                return <React.Fragment key={filter.key}>{renderCustomFilter(filter)}</React.Fragment>;
+                return (
+                  <React.Fragment key={JSON.stringify({ key: filter.key, scopeKey })}>
+                    {renderCustomFilter(filter)}
+                  </React.Fragment>
+                );
               }
               const selected = values[filter.key];
               const selectedLabel = filter.options.find((o) => o.value === selected)?.label;
-              const isOpen = activeDropdown === filter.key;
+              const isOpen = activeDropdown?.key === filter.key;
               return (
                 <FilterQuickControl
                   key={filter.key}
                   label={selectedLabel || filter.label}
                   active={Boolean(selected)}
                   expanded={isOpen}
-                  onPress={() => {
-                    if (isOpen) {
-                      setActiveDropdown(null);
-                    } else {
-                      quickRowRef.current?.measure((_fx, _fy, _w, _h, _px, py) => {
-                        setDropdownTop(py + _h);
-                        setActiveDropdown(filter.key);
-                      });
-                    }
-                  }}
-                  accessibilityLabel={selectedLabel || filter.label}
+                  onPress={() => { if (isOpen) closeQuick(); else openQuick(filter); }}
+                  accessibilityLabel={selectedLabel ? `${filter.label}：${selectedLabel}` : filter.label}
                 />
               );
             })}
@@ -736,90 +798,56 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
         </View>
       )}
 
-      {/* 下拉选项面板 */}
-      {activeDropdown && (
-        <Modal
-          transparent
-          visible
-          animationType="fade"
-          onRequestClose={() => setActiveDropdown(null)}
-        >
-          <Pressable style={styles.dropdownOverlay} onPress={() => setActiveDropdown(null)}>
+      {activeDropdown && dropdownFilter && (
+        showQuickSheet ? (
+          <FilterQuickOptions
+            key={dropdownFilter.key}
+            filter={{ ...dropdownFilter, optionState: guardedOptionState(dropdownFilter.optionState) }}
+            value={values[dropdownFilter.key]}
+            onSelect={(value) => handleQuickSelect(dropdownFilter, value)}
+            onClose={closeQuick}
+          />
+        ) : (
+          <Modal transparent visible animationType="fade" onRequestClose={closeQuick}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={closeQuick} accessible={false} />
             <View
-              style={[styles.dropdownPanel, { backgroundColor: colors.surface, top: dropdownTop }]}
+              style={[
+                styles.dropdownPanel,
+                { backgroundColor: colors.surface, top: activeDropdown.top, maxHeight: dropdownHeight },
+              ]}
             >
-              {(() => {
-                const filter = quickFilters.find((f) => f.key === activeDropdown);
-                if (!filter || isCustomFilter(filter)) return null;
-                return (
-                  <ScrollView
-                    style={styles.dropdownContent}
-                    bounces={false}
-                    showsVerticalScrollIndicator={false}
-                    nestedScrollEnabled
-                  >
-                    {filter.includeAllOption !== false && (
-                      <TouchableOpacity
-                        style={[styles.dropdownItem, { borderBottomColor: colors.border }]}
-                        accessibilityRole="radio"
-                        accessibilityLabel="全部"
-                        accessibilityState={{ checked: !values[filter.key] }}
-                        aria-checked={!values[filter.key]}
-                        onPress={() => {
-                          onChange({ ...values, [filter.key]: undefined });
-                          persistValues({ ...values, [filter.key]: undefined });
-                          setActiveDropdown(null);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.dropdownItemText,
-                            { color: !values[filter.key] ? colors.primary : colors.text },
-                          ]}
-                        >
-                          全部
-                        </Text>
-                        {!values[filter.key] && (
-                          <Ionicons name="checkmark" size={18} color={colors.primary} />
-                        )}
-                      </TouchableOpacity>
-                    )}
-                    {filter.options.map((opt) => {
-                      const isSel = values[filter.key] === opt.value;
-                      return (
-                        <TouchableOpacity
-                          key={opt.value}
-                          style={[styles.dropdownItem, { borderBottomColor: colors.border }]}
-                          accessibilityRole="radio"
-                          accessibilityLabel={opt.label}
-                          accessibilityState={{ checked: isSel }}
-                          aria-checked={isSel}
-                          onPress={() => handleQuickSelect(filter, opt.value)}
-                        >
-                          <Text
-                            style={[
-                              styles.dropdownItemText,
-                              { color: isSel ? colors.primary : colors.text },
-                            ]}
-                          >
-                            {opt.label}
-                          </Text>
-                          {isSel && <Ionicons name="checkmark" size={18} color={colors.primary} />}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                );
-              })()}
+              <ScrollView
+                style={{ maxHeight: dropdownHeight }}
+                contentContainerStyle={styles.dropdownContent}
+                bounces={false}
+              >
+                {dropdownFilter.includeAllOption !== false && (
+                  <FilterQuickOptionRow
+                    label="全部"
+                    fieldLabel={dropdownFilter.label}
+                    checked={!values[dropdownFilter.key]}
+                    onPress={() => handleQuickSelect(dropdownFilter, undefined)}
+                  />
+                )}
+                {dropdownFilter.options.map((option) => (
+                  <FilterQuickOptionRow
+                    key={option.value}
+                    label={option.label}
+                    fieldLabel={dropdownFilter.label}
+                    checked={values[dropdownFilter.key] === option.value}
+                    onPress={() => handleQuickSelect(dropdownFilter, option.value)}
+                  />
+                ))}
+              </ScrollView>
             </View>
-          </Pressable>
-        </Modal>
+          </Modal>
+        )
       )}
 
       {/* 高级筛选：筛选项独立滚动，重置/应用固定在弹层底部。 */}
       <FullScreenModal
         visible={advancedVisible}
-        onClose={() => setAdvancedVisible(false)}
+        onClose={closeAdvanced}
         title="高级筛选"
         footer={(
           <View style={styles.advFooterContent}>
@@ -882,7 +910,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                     compact
                     value={localAdvanced[filter.startKey]}
                     onChange={(value) =>
-                      setLocalAdvanced((current) => ({
+                      updateAdvanced((current) => ({
                         ...current,
                         [filter.startKey]: value,
                         ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
@@ -898,7 +926,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                     compact
                     value={localAdvanced[filter.endKey]}
                     onChange={(value) =>
-                      setLocalAdvanced((current) => ({
+                      updateAdvanced((current) => ({
                         ...current,
                         [filter.endKey]: value,
                         ...(filter.presetKey ? { [filter.presetKey]: undefined } : {}),
@@ -914,7 +942,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                   presets={filter.presets}
                   selectedPresetKey={filter.presetKey ? localAdvanced[filter.presetKey] ?? null : undefined}
                   onSelect={([startDate, endDate], presetKey) => {
-                    setLocalAdvanced((current) => ({
+                    updateAdvanced((current) => ({
                       ...current,
                       [filter.startKey]: startDate,
                       [filter.endKey]: endDate,
@@ -928,7 +956,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                 label=""
                 value={localAdvanced[filter.key]}
                 onChangeText={(value) =>
-                  setLocalAdvanced((current) => ({
+                  updateAdvanced((current) => ({
                     ...current,
                     [filter.key]: value,
                   }))
@@ -944,8 +972,10 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
                 options={filter.options}
                 value={localAdvanced[filter.key]}
                 collapsedRows={'optionGrid' in filter ? filter.optionGrid?.collapsedRows : undefined}
+                optionState={guardedOptionState(filter.optionState)}
+                searchable={filter.searchable}
                 onSelect={(value) =>
-                  setLocalAdvanced((prev) => ({
+                  updateAdvanced((prev) => ({
                     ...prev,
                     [filter.key]: prev[filter.key] === value ? undefined : value,
                   }))
@@ -958,7 +988,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
         {advancedExtra?.({
           values: localAdvanced,
           setValue: (key, value) =>
-            setLocalAdvanced((current) => ({ ...current, [key]: value })),
+            updateAdvanced((current) => ({ ...current, [key]: value })),
         })}
       </FullScreenModal>
     </>
@@ -997,16 +1027,12 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.sm,
   },
   // --- 下拉面板 ---
-  dropdownOverlay: {
-    flex: 1,
-  },
   dropdownPanel: {
     position: 'absolute',
     left: 0,
     right: 0,
     borderBottomLeftRadius: Radius.md,
     borderBottomRightRadius: Radius.md,
-    maxHeight: Dimensions.get('window').height * 0.5,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
@@ -1015,19 +1041,6 @@ const styles = StyleSheet.create({
   },
   dropdownContent: {
     paddingBottom: Spacing.xs,
-    maxHeight: 300,
-  },
-  dropdownItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    minHeight: FILTER_ROW_TOUCH_TARGET,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  dropdownItemText: {
-    fontSize: FontSize.sm,
   },
 
   // --- 高级筛选弹窗 ---
