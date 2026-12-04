@@ -19,7 +19,7 @@ interface FilterOptionGroupProps {
 
 export function FilterOptionGroup({ label, options, value, onSelect, collapsedRows }: FilterOptionGroupProps) {
   const [width, setWidth] = useState(0);
-  const [expanded, setExpanded] = useState<{ pinnedValue?: string }>();
+  const [expanded, setExpanded] = useState(false);
   const { fontScale: systemFontScale } = useWindowDimensions();
   const labelFontSize = useScaledFontSize(FontSize.xs);
 
@@ -55,19 +55,14 @@ export function FilterOptionGroup({ label, options, value, onSelect, collapsedRo
   const cellWidth = Math.floor((width - (columns - 1) * filterOptionGap) * scale / columns) / scale;
   const capacity = columns * Math.max(1, Math.floor(collapsedRows));
   const hasOverflow = options.length > capacity;
-  const preview = options.slice(0, hasOverflow ? capacity - 1 : options.length);
-  const remaining = options.slice(preview.length);
-
-  if (hasOverflow && preview.length > 0) {
-    // Freeze the preview order while browsing so selecting a later item does not move it mid-tap.
-    const pinnedValue = expanded ? expanded.pinnedValue : value;
-    const hiddenSelectedIndex = remaining.findIndex((option) => option.value === pinnedValue);
-    if (hiddenSelectedIndex >= 0) {
-      const [selected] = remaining.splice(hiddenSelectedIndex, 1);
-      const displaced = preview[preview.length - 1];
-      preview[preview.length - 1] = selected;
-      remaining.unshift(displaced);
+  let visibleOptions = options;
+  if (hasOverflow && !expanded) {
+    const preview = options.slice(0, capacity - 1);
+    const selectedIndex = options.findIndex((option) => option.value === value);
+    if (preview.length > 0 && selectedIndex >= preview.length) {
+      preview[preview.length - 1] = options[selectedIndex];
     }
+    visibleOptions = preview;
   }
 
   return (
@@ -77,14 +72,14 @@ export function FilterOptionGroup({ label, options, value, onSelect, collapsedRo
     >
       {cellWidth > 0 && (
         <>
-          {preview.map((option) => renderOption(option, cellWidth))}
+          {visibleOptions.map((option) => renderOption(option, cellWidth))}
           {hasOverflow && (
             <View style={[styles.actionCell, { width: cellWidth }]}>
               <ActionButton
                 variant="outlined"
                 size="sm"
-                expanded={expanded !== undefined}
-                onPress={() => setExpanded((current) => current ? undefined : { pinnedValue: value })}
+                expanded={expanded}
+                onPress={() => setExpanded((current) => !current)}
                 accessibilityLabel={expanded ? `收起${label}选项` : `展开${label}选项`}
                 style={filterOptionStyles.chip}
                 contentStyle={styles.actionContent}
@@ -93,7 +88,6 @@ export function FilterOptionGroup({ label, options, value, onSelect, collapsedRo
               </ActionButton>
             </View>
           )}
-          {expanded && remaining.map((option) => renderOption(option, cellWidth))}
         </>
       )}
     </View>
