@@ -1,6 +1,7 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Spacing } from '../theme/tokens';
+import { ActionButton } from './ActionButton';
 import { AppText } from './AppText';
 import { EmptyState } from './EmptyState';
 import { InlineLoading } from './LoadingView';
@@ -31,6 +32,40 @@ export function canSearchFilterOptions(searchable: boolean | undefined, optionCo
 
 export function matchesFilterOption(query: string, ...fields: string[]): boolean {
   return fields.some((field) => field.toLowerCase().includes(query));
+}
+
+const FILTER_OPTION_PAGE_SIZE = 24;
+
+export function useFilterOptionPage() {
+  const [limit, setLimit] = useState(FILTER_OPTION_PAGE_SIZE);
+  return {
+    limit,
+    showMore: () => setLimit((current) => current + FILTER_OPTION_PAGE_SIZE),
+    reset: () => setLimit(FILTER_OPTION_PAGE_SIZE),
+  };
+}
+
+export function getVisibleFilterOptions<Option>(
+  options: readonly Option[],
+  limit: number,
+  isSelected: (option: Option) => boolean,
+): readonly Option[] {
+  if (options.length <= limit) return options;
+
+  const visible = options.slice(0, limit);
+  if (!visible.some(isSelected)) {
+    const selected = options.find(isSelected);
+    if (selected !== undefined) visible[visible.length - 1] = selected;
+  }
+  return visible;
+}
+
+export function FilterOptionShowMore({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <ActionButton variant="text" size="sm" onPress={onPress} accessibilityLabel={`显示更多${label}选项`}>
+      显示更多
+    </ActionButton>
+  );
 }
 
 export function FilterOptionSearch({ label, value, onChangeText }: {

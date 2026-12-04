@@ -8,7 +8,10 @@ import {
   canSearchFilterOptions,
   FilterOptionFeedback,
   FilterOptionSearch,
+  FilterOptionShowMore,
+  getVisibleFilterOptions,
   matchesFilterOption,
+  useFilterOptionPage,
   type FilterOptionAvailability,
 } from './FilterOptionSupport';
 import { filterOptionGap, filterOptionStyles } from './FilterOptionStyles';
@@ -38,6 +41,7 @@ export function FilterOptionGroup({
   const [width, setWidth] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const page = useFilterOptionPage();
   const { fontScale: systemFontScale } = useWindowDimensions();
   const labelFontSize = useScaledFontSize(FontSize.xs);
   const showSearch = canSearchFilterOptions(searchable, options.length);
@@ -50,7 +54,14 @@ export function FilterOptionGroup({
   const optionTools = (
     <>
       {showSearch && (
-        <FilterOptionSearch label={label} value={searchText} onChangeText={setSearchText} />
+        <FilterOptionSearch
+          label={label}
+          value={searchText}
+          onChangeText={(text) => {
+            setSearchText(text);
+            page.reset();
+          }}
+        />
       )}
       <FilterOptionFeedback
         state={optionState}
@@ -84,11 +95,15 @@ export function FilterOptionGroup({
   );
 
   if (collapsedRows === undefined) {
+    const visibleOptions = getVisibleFilterOptions(matchingOptions, page.limit, (option) => option.value === value);
     return (
       <View style={styles.content}>
         {optionTools}
-        {matchingOptions.length > 0 && (
-          <View style={filterOptionStyles.group}>{matchingOptions.map((option) => renderOption(option))}</View>
+        {visibleOptions.length > 0 && (
+          <View style={filterOptionStyles.group}>{visibleOptions.map((option) => renderOption(option))}</View>
+        )}
+        {matchingOptions.length > page.limit && (
+          <FilterOptionShowMore label={label} onPress={page.showMore} />
         )}
       </View>
     );

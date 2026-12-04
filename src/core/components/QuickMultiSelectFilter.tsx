@@ -4,7 +4,15 @@ import { Spacing } from '../theme/tokens';
 import { ActionButton } from './ActionButton';
 import { BottomSheet } from './BottomSheet';
 import type { FilterRendererContext } from './FilterBar';
-import { canSearchFilterOptions, FilterOptionSearch, matchesFilterOption, useFilterScope } from './FilterOptionSupport';
+import {
+  canSearchFilterOptions,
+  FilterOptionSearch,
+  FilterOptionShowMore,
+  getVisibleFilterOptions,
+  matchesFilterOption,
+  useFilterOptionPage,
+  useFilterScope,
+} from './FilterOptionSupport';
 import { FilterQuickControl } from './FilterQuickControl';
 import { GroupedChipSelectField, type GroupedChipSelectOptionGroup } from './GroupedChipSelectField';
 
@@ -58,6 +66,7 @@ export function QuickMultiSelectFilter({
   const { scope, isCurrentScope } = useFilterScope(scopeKey);
   const [draft, setDraft] = useState<{ scope: typeof scope; value: string[] } | null>(null);
   const [searchText, setSearchText] = useState('');
+  const page = useFilterOptionPage();
   const activeDraft = draft?.scope === scope ? draft : null;
   const optionsByValue = useMemo(
     () => new Map(groups.flatMap((group) => group.options.map((option) => [option.value, option.label]))),
@@ -86,13 +95,24 @@ export function QuickMultiSelectFilter({
         options: group.options.filter((option) => matchesFilterOption(query, group.label, option.label, option.value)),
       })).filter((group) => group.options.length > 0)
     : groups, [groups, query]);
+  const matchingOptions = useMemo(() => matchingGroups.flatMap((group) => group.options), [matchingGroups]);
+  const pagedGroups = useMemo(() => {
+    if (matchingOptions.length <= page.limit) return matchingGroups;
+    const selected = new Set(activeDraft?.value);
+    const visibleOptions = new Set(getVisibleFilterOptions(matchingOptions, page.limit, (option) =>
+      selected.has(option.value)));
+    return matchingGroups.map((group) => ({
+      ...group,
+      options: group.options.filter((option) => visibleOptions.has(option)),
+    })).filter((group) => group.options.length > 0);
+  }, [activeDraft?.value, matchingGroups, matchingOptions, page.limit]);
   const unavailable = activeDraft && !loading && !error
     ? activeDraft.value.filter((id) => !optionsByValue.has(id))
     : [];
   const unavailableGroups = unavailable.length ? [{
     key: 'unavailable',
     label: '已选失效项',
-    options: unavailable.map((id) => ({
+    options: unavailable.slice(0, page.limit).map((id) => ({
       value: id,
       label: (knownLabels.current.scope === scope ? knownLabels.current.labels.get(id) : undefined)
         ?? `编号 ${id.slice(-8)}`,
@@ -102,7 +122,13 @@ export function QuickMultiSelectFilter({
   const open = () => {
     if (!isCurrentScope()) return;
     setSearchText('');
+    page.reset();
     setDraft({ scope, value });
+  };
+  const changeSearch = (text: string) => {
+    if (!isCurrentScope()) return;
+    setSearchText(text);
+    page.reset();
   };
   const close = () => {
     if (isCurrentScope()) setDraft(null);
@@ -143,7 +169,7 @@ export function QuickMultiSelectFilter({
       >
         <View style={styles.options}>
           {showSearch && (
-            <FilterOptionSearch label={filter.label} value={searchText} onChangeText={setSearchText} />
+            <FilterOptionSearch label={filter.label} value={searchText} onChangeText={changeSearch} />
           )}
           {unavailableGroups.length > 0 && (
             <GroupedChipSelectField
@@ -154,7 +180,7 @@ export function QuickMultiSelectFilter({
             />
           )}
           <GroupedChipSelectField
-            groups={matchingGroups}
+            groups={pagedGroups}
             presentation="filter"
             value={activeDraft?.value ?? []}
             onChange={changeDraft}
@@ -163,6 +189,9 @@ export function QuickMultiSelectFilter({
             error={error}
             onRetry={onRetry ? () => { if (isCurrentScope()) onRetry(); } : undefined}
           />
+          {!loading && !error && (matchingOptions.length > page.limit || unavailable.length > page.limit) && (
+            <FilterOptionShowMore label={filter.label} onPress={page.showMore} />
+          )}
         </View>
       </BottomSheet>
     </>

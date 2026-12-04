@@ -652,6 +652,7 @@ Catalog「组件 → FilterBar → 高级筛选」的「城市」展示两行折
 ## FilterBar 候选搜索与筛选范围
 
 - 快捷和高级单选项支持 `searchable`。默认在候选超过 10 项时开启，宿主可按字段显式开启或关闭。搜索匹配名称和编号。开启搜索的快捷选项使用全屏选择面板，点选即应用。高级选项在面板内搜索、折叠和编辑，点击「应用」提交草稿。
+- 流式排列的高级候选首批最多显示 24 项，点击「显示更多」再显示一批。搜索覆盖全部候选，更新搜索或重新打开面板回到首批，首批可保留一个匹配的已选项。启用 `optionGrid` 的字段沿用各自的展开与收起。
 - 可传入 `optionState: { loading, error, onRetry }` 表达候选请求状态。加载失败显示重试入口。候选成功更新后，失效的已选值可单独清除，其他已选条件继续保留。
 - 切换所属公司或查询目录时，宿主可更新 `FilterBar.scopeKey`，关闭打开的快捷和高级面板并放弃旧草稿。宿主负责更新已应用的筛选及公司范围。启用筛选记忆时，`storageKey` 由宿主按保存范围指定。
 - Catalog「组件 → FilterBar」中的「负责人」展示快速面板按人名搜索和点选。「高级筛选 → 城市」展示组内搜索、展开和应用。
@@ -747,6 +748,7 @@ Catalog 的「表单」页提供使用模拟数据的可编辑示例，包含标
 - 在 `FilterBar` 或 `ListFilterToolbar` 接入分组多选快捷条件时，通过 `filterFieldComponents` 注册 `quickMultiSelect`。`props.groups` 提供候选分组，`accessibilityLabel` 提供快捷入口读屏名称和弹层标题。默认绑定该条件的单个值键，也可通过 `valueKey` 明确指定。宿主通过 `encodeMultiSelectFilterValue` 和 `decodeMultiSelectFilterValue` 在筛选配置的字符串值和业务使用的 ID 数组之间转换。空数组清除该值。
 - 快捷入口显示已应用数量。打开时回填当前值，底部「重置」只清草稿，「应用」才更新筛选值，取消、关闭或改变 `scopeKey` 放弃草稿。候选查询、权限与列表请求由宿主管理。
 - `quickMultiSelect` 支持 `searchable`、`loading`、`error` 和 `onRetry`。搜索匹配分组、选项名称和编号，并保留其他已勾选项。候选请求成功后，已选但失效的值在「已选失效项」内逐项取消。加载或失败时保留当前勾选。
+- 分组候选及已选失效项各自先显示 24 项。还有剩余时可用「显示更多」继续浏览，更新搜索或重新打开面板回到首批。匹配的已选标签可保留在首批，所有勾选继续由同一份草稿管理。
 
 ```tsx
 import { filterFieldComponents, type ListFilterConfig } from 'sunxu/core';
