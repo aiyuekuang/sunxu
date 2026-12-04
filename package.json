@@ -48,7 +48,7 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && node tooling/verify-component-catalog.mjs"
   },
   "devDependencies": {
     "@types/react": "~19.2.10",

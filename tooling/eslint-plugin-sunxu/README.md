@@ -9,29 +9,9 @@ ESLint rules for enforcing Sunxu component usage and marking host-owned business
 - `sunxu/required-components`: each declared `@sunxu-use` feature must be backed by the matching Sunxu component in that component's JSX.
 - `sunxu/no-native-text`: screens must use Sunxu `AppText` instead of rendering React Native's `Text` directly, preserving shared dynamic font scaling.
 
-Supported `@sunxu-use` features:
+The [component catalog](./component-catalog.json) defines supported `@sunxu-page` and `@sunxu-use` tags. Its `pages` and `features` properties also appear in search within the Expo Catalog. Use `batch-actions` for a list's selection toolbar and `form-field` for a shared field such as `FormSchemaView` or `GroupedChipSelectField`.
 
-| Tag | Required component |
-|---|---|
-| `search` | `SearchBar` |
-| `filters` | `FilterBar` |
-| `status-tabs` | `StatusTabs` |
-| `list-card` | `ListCard` |
-| `form-field` | `FormSchemaView`, `FormField`, `FormSwitch`, `AttachmentField`, `DatePickerField`, `PickerField`, `EntityPickerField`, `MultiEntityPickerField`, `TreePickerField`, `ChipSelectField`, `CheckboxField`, `QuickNumInput`, or `ScanInput` |
-| `text-action` | `ActionButton` |
-| `icon-action` | `IconActionButton` |
-
-Supported page contracts:
-
-| Tag | Required root |
-|---|---|
-| `list` | `ListScreenContainer` |
-| `form` | `FormScreenContainer` or `FormPage` |
-| `detail` | `DetailScreenContainer` |
-| `map` | `MapScreenContainer` |
-| `custom` | `ScreenContainer`, plus `@sunxu-reason` |
-
-The container must be imported from `sunxu` or `sunxu/core`. Aliased named imports are supported.
+The rules resolve each JSX identifier to an import from the component's public entry point. Core components also support `sunxu/core`. Named import aliases and namespace imports are supported. A `custom` page also needs `@sunxu-reason`.
 
 ## Flat config
 

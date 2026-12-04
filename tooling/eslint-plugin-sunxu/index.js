@@ -1,36 +1,42 @@
-const PAGE_CONTRACTS = Object.freeze({
-  list: ['ListScreenContainer'],
-  form: ['FormScreenContainer', 'FormPage'],
-  detail: ['DetailScreenContainer'],
-  map: ['MapScreenContainer'],
-  custom: ['ScreenContainer'],
-});
+import { readFileSync } from 'node:fs';
 
-const USE_CONTRACTS = Object.freeze({
-  search: ['SearchBar', 'ListFilterToolbar'],
-  filters: ['FilterBar', 'ListFilterToolbar'],
-  'status-tabs': ['StatusTabs'],
-  'list-card': ['ListCard'],
-  'form-field': [
-    'FormSchemaView',
-    'FormField',
-    'FormSwitch',
-    'AttachmentField',
-    'DatePickerField',
-    'PickerField',
-    'EntityPickerField',
-    'MultiEntityPickerField',
-    'TreePickerField',
-    'ChipSelectField',
-    'CheckboxField',
-    'QuickNumInput',
-    'ScanInput',
-  ],
-  'text-action': ['ActionButton'],
-  'icon-action': ['IconActionButton'],
-});
+const catalog = JSON.parse(readFileSync(new URL('./component-catalog.json', import.meta.url), 'utf8'));
+const componentSources = new Map(catalog.map(({ name, source }) => [name, source]));
 
-const SUNXU_MODULES = new Set(['sunxu', 'sunxu/core']);
+function collectContracts(marker) {
+  const contracts = Object.create(null);
+  for (const { name, [marker]: keys = [] } of catalog) {
+    for (const key of keys) (contracts[key] ??= []).push(name);
+  }
+  Object.values(contracts).forEach(Object.freeze);
+  return Object.freeze(contracts);
+}
+
+const PAGE_CONTRACTS = collectContracts('pages');
+const USE_CONTRACTS = collectContracts('features');
+
+function sharedComponentName(node, sourceCode) {
+  const namespace = node.type === 'JSXMemberExpression' && node.object.type === 'JSXIdentifier';
+  const local = namespace ? node.object.name : node.type === 'JSXIdentifier' ? node.name : undefined;
+  if (!local) return undefined;
+
+  for (let scope = sourceCode.getScope(node); scope; scope = scope.upper) {
+    const variable = scope.set.get(local);
+    if (!variable) continue;
+    const [binding] = variable.defs;
+    if (binding?.type !== 'ImportBinding') return undefined;
+    const specifier = binding.node;
+    if (binding.parent.importKind === 'type' || specifier.importKind === 'type') return undefined;
+    const name = namespace && specifier.type === 'ImportNamespaceSpecifier'
+      ? node.property.name
+      : !namespace && specifier.type === 'ImportSpecifier'
+        ? specifier.imported.name ?? specifier.imported.value
+        : undefined;
+    const registeredSource = componentSources.get(name);
+    const source = binding.parent.source.value;
+    return registeredSource === source || (registeredSource === 'sunxu' && source === 'sunxu/core') ? name : undefined;
+  }
+}
 
 function isFunction(node) {
   return (
@@ -83,15 +89,11 @@ function hasJSX(functionNode, visitorKeys) {
 }
 
 function jsxName(node) {
-  if (node?.type !== 'JSXElement') return null;
-  const name = node.openingElement?.name;
-  return name?.type === 'JSXIdentifier' ? name.name : null;
+  return node.openingElement.name;
 }
 
 function jsxOpeningName(node) {
-  if (node.type !== 'JSXOpeningElement') return null;
-  const name = node.name;
-  return name.type === 'JSXIdentifier' ? name.name : null;
+  return node.type === 'JSXOpeningElement' ? node.name : null;
 }
 
 function jsxNamesInFunction(functionNode, visitorKeys) {
@@ -255,19 +257,10 @@ function createPageContainerRule() {
     },
     create(context) {
       const sourceCode = context.sourceCode ?? context.getSourceCode();
-      const imports = new Map();
       const visitorKeys = sourceCode.visitorKeys;
       const inspected = new Set();
 
       return {
-        ImportDeclaration(node) {
-          if (!SUNXU_MODULES.has(node.source.value)) return;
-          for (const specifier of node.specifiers) {
-            if (specifier.type !== 'ImportSpecifier') continue;
-            const imported = specifier.imported.name ?? specifier.imported.value;
-            imports.set(specifier.local.name, imported);
-          }
-        },
         ExportNamedDeclaration(node) {
           inspect(node);
         },
@@ -298,7 +291,7 @@ function createPageContainerRule() {
           }
 
           const rootNames = returnedRootNames(component.fn, visitorKeys)
-            .map((name) => imports.get(name) ?? name);
+            .map((name) => sharedComponentName(name, sourceCode));
           if (!expected.some((name) => rootNames.includes(name))) {
             context.report({
               node,
@@ -362,17 +355,8 @@ function createRequiredComponentsRule() {
     create(context) {
       const sourceCode = context.sourceCode ?? context.getSourceCode();
       const visitorKeys = sourceCode.visitorKeys;
-      const imports = new Map();
       const inspected = new Set();
       return {
-        ImportDeclaration(node) {
-          if (!SUNXU_MODULES.has(node.source.value)) return;
-          for (const specifier of node.specifiers) {
-            if (specifier.type !== 'ImportSpecifier') continue;
-            const imported = specifier.imported.name ?? specifier.imported.value;
-            imports.set(specifier.local.name, imported);
-          }
-        },
         ExportNamedDeclaration(node) {
           inspect(node);
         },
@@ -390,7 +374,7 @@ function createRequiredComponentsRule() {
           const features = [...doc.matchAll(/@sunxu-use\s+([^\s*]+)/g)].map((match) => match[1]);
           if (features.length === 0) continue;
 
-          const used = new Set(jsxNamesInFunction(component.fn, visitorKeys).map((name) => imports.get(name) ?? name));
+          const used = new Set(jsxNamesInFunction(component.fn, visitorKeys).map((name) => sharedComponentName(name, sourceCode)));
           for (const feature of features) {
             const expected = USE_CONTRACTS[feature];
             if (!expected) {

@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
+import { IconActionButton } from './IconActionButton';
 import {
   FontSize,
   HIT_SLOP,
@@ -137,18 +138,16 @@ export function PageHeader({
       );
     } else if (actionCount > 1) {
       rightContent = (
-        <Pressable
-          ref={menuTriggerRef}
-          onPress={openMenu}
-          hitSlop={HIT_SLOP}
-          style={({ pressed }) => [styles.iconBtn, { width: touchTarget, height: touchTarget, opacity: pressed ? 0.6 : 1 }]}
-          accessibilityRole="button"
-          accessibilityLabel="更多操作"
-          accessibilityState={{ expanded: menuVisible }}
-          testID="page-header-more-actions"
-        >
-          <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
-        </Pressable>
+        <View ref={menuTriggerRef} collapsable={false}>
+          <HeaderIconButton
+            icon="ellipsis-horizontal"
+            size={22}
+            onPress={openMenu}
+            accessibilityLabel="更多操作"
+            accessibilityState={{ expanded: menuVisible }}
+            testID="page-header-more-actions"
+          />
+        </View>
       );
     } else {
       rightContent = null;
@@ -297,20 +296,19 @@ export function HeaderIconButton({
   const { colors } = useTheme();
   const touchTarget = Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET;
   return (
-    <TouchableOpacity
+    <IconActionButton
+      icon={({ size: glyphSize }) => (
+        <Ionicons name={icon} size={glyphSize} color={disabled ? colors.textMuted : color ?? colors.text} accessible={false} />
+      )}
       onPress={onPress}
       disabled={disabled}
-      hitSlop={HIT_SLOP}
-      style={[styles.iconBtn, { width: touchTarget, height: touchTarget }]}
-      activeOpacity={0.6}
-      accessibilityRole="button"
+      size={touchTarget}
+      iconSize={size}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ ...accessibilityState, disabled }}
+      accessibilityState={accessibilityState}
       testID={testID}
-    >
-      <Ionicons name={icon} size={size} color={disabled ? colors.textMuted : color ?? colors.text} />
-    </TouchableOpacity>
+    />
   );
 }
 
@@ -341,10 +339,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: Spacing.xs,
-  },
-  iconBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   menuOverlay: {
     flex: 1,

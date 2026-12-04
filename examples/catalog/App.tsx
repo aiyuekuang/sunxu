@@ -84,6 +84,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRef, useState } from 'react';
 import dayjs from 'dayjs';
+import { ComponentDirectory } from './ComponentDirectory';
 import { VisualExamples } from './VisualExamples';
 import { SunxuQueryProvider } from 'sunxu/query';
 import { TabQueryCacheExample } from './TabQueryCacheExample';
@@ -637,6 +638,7 @@ function ComponentExamples({
       footer={<ExampleTabs current={current} onChange={onChange} />}
     >
       <View style={styles.componentDemo}>
+        <ComponentDirectory onNavigate={onChange} />
         <View style={styles.componentSection} testID="demo-shared-actions">
           <AppText style={[styles.componentSectionTitle, { color: colors.text }]}>Sunxu · 通用操作与摘要</AppText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>

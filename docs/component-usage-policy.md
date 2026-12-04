@@ -17,6 +17,12 @@ Sunxu 归一并持续完善可跨业务复用的界面功能、交互状态、�
 - **新增组件。** 界面任务、交互职责或生命周期独立，且现有组合无法清晰表达时，记录适用场景和原组件的限制，再组合已有基础控件。可跨业务复用的通用能力进入 `src/core/**`，具体业务组合由宿主维护。公开契约变更同步组件文档与 Catalog 示例，并核对受影响调用方。
 - **维护统一行为。** 页面通过公开配置安排组件位置、分组和布局。共享视觉、内部排版及标准交互在 Sunxu 维护，页面不得通过私有样式、事件覆写或组件副本改写标准行为。
 
+### 组件目录与场景登记
+
+在 Expo Catalog 的「组件」页面按组件名、场景、公开导入路径或内置字段注册名称查找。目录与宿主 ESLint 共用 [组件场景清单](../tooling/eslint-plugin-sunxu/component-catalog.json)，记录公共组件的职责、层级、正式入口和已有示例位置。筛选和表单的内置字段名称来自 `filterFieldComponents` 与 `formFieldComponents` 的运行时注册，宿主继续维护其领域业务字段。
+
+新增或调整公开组件时，维护清单与对应示例，运行 `node tooling/verify-component-catalog.mjs` 核对公开导出、目录链接、字段注册和适用的 ESLint 场景。
+
 ### 业务表单字段字典
 
 宿主在代码中按领域登记可复用的筛选项和录入项，为同一业务语义维护一个稳定字段标识、值类型、变更及清空回填契约，并关联默认配置、候选能力和标准控件。新增模块先查字典，再选用项目锁定版本公开支持的 Sunxu 控件。
@@ -119,15 +125,7 @@ export function ContactEditScreen() {
 }
 ```
 
-页面标记与必用容器如下：
-
-| `@sunxu-page` | 最外层必用组件 |
-|---|---|
-| `list` | `ListScreenContainer` |
-| `form` | `FormScreenContainer` 或 `FormPage` |
-| `detail` | `DetailScreenContainer` |
-| `map` | `MapScreenContainer` |
-| `custom` | `ScreenContainer`，并用 `@sunxu-reason` 解释为何标准页面容器不适用 |
+`@sunxu-page` 的合法根容器由[组件场景清单](../tooling/eslint-plugin-sunxu/component-catalog.json)登记。`custom` 页面在 `@sunxu-reason` 说明专用工作区的职责和使用通用容器的原因。场景与组件同时按共享组件的实际导入来源核对。
 
 一个业务页面可使用业务专用标题、内容和操作，但页面骨架仍按其列表、表单、详情或地图职责选择标准容器。只有确实无法匹配时才标记 `custom`。
 

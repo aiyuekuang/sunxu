@@ -5,11 +5,12 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  type AccessibilityState,
   type StyleProp,
   type ViewStyle,
   type GestureResponderEvent,
 } from 'react-native';
-import { HIT_SLOP, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Radius } from '../theme/tokens';
+import { HIT_SLOP, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
 export type IconActionTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
@@ -17,9 +18,11 @@ export type IconActionVariant = 'plain' | 'tinted' | 'filled';
 export type IconActionButtonIconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 export interface IconActionButtonProps {
-  icon: IconActionButtonIconName;
+  icon: IconActionButtonIconName | ((appearance: { size: number; color: string }) => React.ReactNode);
   onPress: (event: GestureResponderEvent) => void;
   accessibilityLabel: string;
+  accessibilityHint?: string;
+  accessibilityState?: AccessibilityState;
   title?: string;
   tone?: IconActionTone;
   variant?: IconActionVariant;
@@ -44,6 +47,8 @@ export function IconActionButton({
   icon,
   onPress,
   accessibilityLabel,
+  accessibilityHint,
+  accessibilityState,
   title,
   tone = 'neutral',
   variant = 'plain',
@@ -53,7 +58,7 @@ export function IconActionButton({
   ariaDisabled = false,
   pressed,
   tabIndex,
-  selected = false,
+  selected,
   loading = false,
   style,
   testID,
@@ -89,13 +94,20 @@ export function IconActionButton({
       : variant === 'tinted'
         ? `${color}18`
         : 'transparent';
+  const iconColor = variant === 'filled' ? '#FFFFFF' : color;
 
   return (
     <Pressable
       ref={buttonRef}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: unavailableForInteraction, selected: pressed ?? selected, busy: loading }}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{
+        ...accessibilityState,
+        disabled: unavailableForInteraction,
+        selected: pressed ?? selected ?? accessibilityState?.selected ?? false,
+        busy: loading || accessibilityState?.busy || false,
+      }}
       tabIndex={tabIndex}
       aria-pressed={pressed}
       aria-disabled={Platform.OS === 'web' ? unavailableForInteraction : undefined}
@@ -113,9 +125,11 @@ export function IconActionButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={variant === 'filled' ? '#FFFFFF' : color} />
+        <ActivityIndicator size="small" color={iconColor} />
+      ) : typeof icon === 'function' ? (
+        icon({ size: iconSize, color: iconColor })
       ) : (
-        <MaterialCommunityIcons name={icon} size={iconSize} color={variant === 'filled' ? '#FFFFFF' : color} accessible={false} />
+        <MaterialCommunityIcons name={icon} size={iconSize} color={iconColor} accessible={false} />
       )}
     </Pressable>
   );
