@@ -6,6 +6,7 @@
 
 - `search` 绑定搜索值与变更回调，按实际检索范围设置占位文案和读屏名称。
 - `layout="fullWidth"` 用于紧贴页面导航栏的列表工具栏。外壳撑满上层可用宽度，使用和页头一致的 `surface`，以底部分隔线连接结果区。搜索、快捷项和状态行各自使用标准横向边距，深色主题为默认搜索框保留描边。省略 `layout` 时使用既有 `card` 布局。
+- `ListScreenContainer` 承载通栏工具栏时同时设置 `toolbarLayout="fullWidth"`，由工具栏负责边距和底部分隔线。其他工具栏沿用原来的外层留白与分隔线。
 - `sort` 可提供当前排序的读屏文案 `label` 与 `onPress`，排序选项、当前值与 `ListSortSheet` 由宿主管理。
 - `filter` 绑定现有 `FilterBar` 的 `filters`、`values`、`onChange` 和可选注册表。简单分类使用快捷单选项。复杂筛选可通过类型化 `rendererKey` 接入。高级条件的已应用计数、草稿和面板仍由同一个 `FilterBar` 管理。
 - `statusTabs` 绑定现有 `StatusTabs` 的选项、选中键和变更事件。可叠加使用的快捷条件和结果状态保持各自的值。请求、权限和默认值由宿主负责。

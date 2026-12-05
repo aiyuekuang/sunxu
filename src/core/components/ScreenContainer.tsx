@@ -125,6 +125,8 @@ export interface ListScreenContainerProps extends Omit<ScreenContainerProps, 'he
   headerActions?: readonly HeaderAction[];
   /** Search, tabs and filters stay directly above the results they control. */
   toolbar?: React.ReactNode;
+  /** Use `fullWidth` when the toolbar owns its own insets and divider. */
+  toolbarLayout?: 'inset' | 'fullWidth';
   /** Optional list-selection controls, rendered after search/filters and before results. */
   selectionToolbar?: React.ReactNode;
 }
@@ -137,6 +139,7 @@ export function ListScreenContainer({
   headerActions,
   headerBackgroundColor,
   toolbar,
+  toolbarLayout = 'inset',
   selectionToolbar,
   children,
   footer,
@@ -167,8 +170,8 @@ export function ListScreenContainer({
       {toolbar ? (
         <View
           style={[
-            styles.toolbar,
-            { backgroundColor: colors.surface, borderBottomColor: colors.border },
+            { backgroundColor: colors.surface },
+            toolbarLayout === 'inset' && [styles.toolbar, { borderBottomColor: colors.border }],
           ]}
         >
           {toolbar}

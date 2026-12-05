@@ -1853,11 +1853,13 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
   return (
     <ListScreenContainer
       title="客户档案"
+      toolbarLayout="fullWidth"
       headerActions={[
         { id: 'create-customer', label: '新增客户', icon: 'add-outline', onPress: () => setScreen('form') },
       ]}
       toolbar={
         <ListFilterToolbar
+          layout="fullWidth"
           search={{
             value: keyword,
             onChangeText: (value) => {
