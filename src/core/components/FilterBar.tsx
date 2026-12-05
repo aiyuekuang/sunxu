@@ -253,6 +253,8 @@ interface FilterBarCommonProps {
   hideAdvancedButton?: boolean;
   /** Render the row above quick filters and place the shared advanced action there. */
   renderHeader?: (advancedAction: FilterBarHeaderAction | undefined) => React.ReactNode;
+  /** Set to false when the enclosing toolbar supplies a divider. */
+  quickRowDivider?: boolean;
   /** 额外筛选内容，渲染在快捷筛选行末尾（如 EntityFilterChip） */
   extra?: React.ReactNode;
   /** 行首控制项（如排序） */
@@ -358,6 +360,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     showTriggerForSavedFilters,
     hideAdvancedButton = false,
     renderHeader,
+    quickRowDivider = true,
     extra,
     leadingControl,
     leadingExtra,
@@ -790,7 +793,11 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
         inlineAdvancedAction) && (
         <View
           ref={quickRowRef}
-          style={[styles.quickRow, { borderBottomColor: colors.border, height: quickRowHeight }]}
+          style={[
+            styles.quickRow,
+            quickRowDivider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+            { height: quickRowHeight },
+          ]}
         >
           <ScrollView
             style={[styles.quickScroll, { height: quickRowHeight }]}
@@ -1089,7 +1096,6 @@ const styles = StyleSheet.create({
   quickRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: StyleSheet.hairlineWidth,
     height: FILTER_ROW_TOUCH_TARGET,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 0,

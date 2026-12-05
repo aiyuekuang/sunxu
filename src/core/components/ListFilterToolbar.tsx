@@ -18,6 +18,8 @@ export interface ListFilterToolbarProps<
   Registry extends FilterRendererRegistry = Record<never, never>,
   StatusKey extends string = string,
 > {
+  /** `fullWidth` joins the toolbar to the page header. Defaults to `card`. */
+  layout?: 'card' | 'fullWidth';
   /** The host owns the current keyword and search timing. */
   search: Omit<SearchBarProps, 'rightAccessory'>;
   /** The host supplies the current sort label and opens the sort sheet. */
@@ -30,6 +32,7 @@ export interface ListFilterToolbarProps<
   filter: FilterBarProps<Registry> & {
     hideAdvancedButton?: never;
     renderHeader?: never;
+    quickRowDivider?: never;
     leadingControl?: never;
     onResetAll?: never;
   };
@@ -42,52 +45,76 @@ export function ListFilterToolbar<
   Registry extends FilterRendererRegistry = Record<never, never>,
   StatusKey extends string = string,
 >({
+  layout = 'card',
   search,
   sort,
   filter,
   statusTabs,
 }: ListFilterToolbarProps<Registry, StatusKey>) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const fullWidth = layout === 'fullWidth';
+  const Surface = fullWidth ? View : SectionCard;
 
   return (
-    <SectionCard style={[styles.surface, { backgroundColor: colors.background }]}>
+    <Surface
+      style={fullWidth
+        ? [styles.fullWidth, { backgroundColor: colors.surface, borderBottomColor: colors.border }]
+        : [styles.card, { backgroundColor: colors.background }]}
+    >
       <FilterBar<Registry>
         {...filter}
         leadingControl={undefined}
         onResetAll={undefined}
-        renderHeader={(advancedAction) => (
-          <SearchBar
-            {...search}
-            rightAccessory={sort || advancedAction ? (
-              <View style={styles.searchActions}>
-                {sort && (
-                  <IconActionButton
-                    icon="sort"
-                    size={SEARCH_ACTION_SIZE}
-                    iconSize={IconSize.sm}
-                    tone={sort.active ? 'primary' : 'neutral'}
-                    accessibilityLabel={`排序方式，当前${sort.label}`}
-                    onPress={sort.onPress}
-                  />
-                )}
-                {advancedAction?.button}
-              </View>
-            ) : undefined}
-          />
-        )}
+        quickRowDivider={!fullWidth}
+        renderHeader={(advancedAction) => {
+          const searchBar = (
+            <SearchBar
+              {...search}
+              variant={search.variant ?? (fullWidth && isDark ? 'surface' : undefined)}
+              rightAccessory={sort || advancedAction ? (
+                <View style={styles.searchActions}>
+                  {sort && (
+                    <IconActionButton
+                      icon="sort"
+                      size={SEARCH_ACTION_SIZE}
+                      iconSize={IconSize.sm}
+                      tone={sort.active ? 'primary' : 'neutral'}
+                      accessibilityLabel={`排序方式，当前${sort.label}`}
+                      onPress={sort.onPress}
+                    />
+                  )}
+                  {advancedAction?.button}
+                </View>
+              ) : undefined}
+            />
+          );
+          return fullWidth ? <View style={styles.rowInset}>{searchBar}</View> : searchBar;
+        }}
       />
       {statusTabs && (
-        <View style={styles.statusRow}>
-          <StatusTabs<StatusKey> density="compact" {...statusTabs} />
+        <View style={[styles.statusRow, fullWidth && statusTabs.scrollable && styles.rowInset]}>
+          <StatusTabs<StatusKey>
+            density="compact"
+            variant={fullWidth ? 'segment' : undefined}
+            {...statusTabs}
+          />
         </View>
       )}
-    </SectionCard>
+    </Surface>
   );
 }
 
 const styles = StyleSheet.create({
-  surface: {
+  card: {
     paddingHorizontal: Spacing.md,
+  },
+  fullWidth: {
+    alignSelf: 'stretch',
+    paddingVertical: Spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  rowInset: {
+    paddingHorizontal: Spacing.sm,
   },
   searchActions: {
     flexDirection: 'row',
