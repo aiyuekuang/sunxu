@@ -247,6 +247,8 @@ interface FilterBarCommonProps {
   scopeKey?: string | null;
   /** 持久化 key，传入后支持"记住筛选"（如 'equipment'） */
   storageKey?: string;
+  /** Allow the shared action to open saved-filter settings even without advanced fields. */
+  showTriggerForSavedFilters?: boolean;
   /** 隐藏内联的高级筛选按钮（由外部通过 ref 触发） */
   hideAdvancedButton?: boolean;
   /** Render the row above quick filters and place the shared advanced action there. */
@@ -353,6 +355,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     onChange,
     scopeKey,
     storageKey,
+    showTriggerForSavedFilters,
     hideAdvancedButton = false,
     renderHeader,
     extra,
@@ -715,14 +718,15 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     [...new Set(advancedExtraActiveKeys)].filter((key) =>
       values[key] && !advancedFilters.some((filter) => getFilterValueKeys(filter).includes(key)),
     ).length;
-  const advancedAction = advancedFilters.length > 0 || advancedExtra || storageKey ? {
+  const hasSavedFiltersTrigger = Boolean(storageKey && showTriggerForSavedFilters);
+  const advancedAction = advancedFilters.length > 0 || advancedExtra || hasSavedFiltersTrigger ? {
     count: advancedActiveCount,
     onPress: openAdvanced,
     button: (
       <FilterActionButton
         iconOnly
         appearance="plain"
-        active={saveEnabled}
+        active={hasSavedFiltersTrigger && saveEnabled}
         count={advancedActiveCount}
         onPress={openAdvanced}
         accessibilityLabel={advancedActiveCount > 0
