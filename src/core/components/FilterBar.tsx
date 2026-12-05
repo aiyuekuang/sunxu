@@ -715,13 +715,14 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     [...new Set(advancedExtraActiveKeys)].filter((key) =>
       values[key] && !advancedFilters.some((filter) => getFilterValueKeys(filter).includes(key)),
     ).length;
-  const advancedAction = advancedFilters.length > 0 || advancedExtra ? {
+  const advancedAction = advancedFilters.length > 0 || advancedExtra || storageKey ? {
     count: advancedActiveCount,
     onPress: openAdvanced,
     button: (
       <FilterActionButton
         iconOnly
         appearance="plain"
+        active={saveEnabled}
         count={advancedActiveCount}
         onPress={openAdvanced}
         accessibilityLabel={advancedActiveCount > 0

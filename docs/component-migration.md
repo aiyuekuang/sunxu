@@ -2,7 +2,7 @@
 
 ## ListFilterToolbar 列表筛选工具栏
 
-`sunxu` 和 `sunxu/core` 导出 `ListFilterToolbar`。将它放进 `ListScreenContainer.toolbar`，搜索行右侧依次显示可选排序和已有高级条件的筛选按钮。快捷条件单行横滑，`statusTabs` 提供独立结果分段时显示在快捷行下方。搜索输入、图标、选中态和面板沿用共享组件的主题令牌与触控和读屏契约。Tel 通话记录既有布局将排序放在搜索行，属于与通用 App 默认排序位置不同的宿主选择。
+`sunxu` 和 `sunxu/core` 导出 `ListFilterToolbar`。将它放进 `ListScreenContainer.toolbar`，搜索行右侧依次显示可选排序和筛选按钮。有高级条件或配置了 `filter.storageKey` 时显示筛选按钮；后者可打开面板设置「记住筛选条件」，启用后按钮高亮且已选条件数量仍按实际条件统计。快捷条件单行横滑，`statusTabs` 提供独立结果分段时显示在快捷行下方。搜索输入、图标、选中态和面板沿用共享组件的主题令牌与触控和读屏契约。Tel 通话记录既有布局将排序放在搜索行，属于与通用 App 默认排序位置不同的宿主选择。
 
 - `search` 绑定搜索值与变更回调，按实际检索范围设置占位文案和读屏名称。
 - `sort` 可提供当前排序的读屏文案 `label` 与 `onPress`，排序选项、当前值与 `ListSortSheet` 由宿主管理。
