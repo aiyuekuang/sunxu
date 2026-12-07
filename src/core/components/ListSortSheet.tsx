@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { FontSize, HIT_SLOP, MIN_TOUCH_TARGET, Radius, Spacing } from '../theme/tokens';
+import { FontSize, HIT_SLOP, MIN_TOUCH_TARGET, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { AppText as Text } from './AppText';
 import { BottomSheet } from './BottomSheet';
@@ -112,12 +112,8 @@ export function ListSortSheet({ visible, options, value, onChange, onClose }: Li
               style={({ pressed }) => [
                 styles.item,
                 {
-                  backgroundColor: isSelected
-                    ? `${colors.primary}12`
-                    : pressed
-                      ? colors.surfaceSecondary
-                      : colors.surface,
-                  borderColor: isSelected ? `${colors.primary}22` : colors.border,
+                  backgroundColor: pressed ? colors.surfaceSecondary : 'transparent',
+                  borderBottomColor: colors.border,
                 },
               ]}
             >
@@ -131,12 +127,7 @@ export function ListSortSheet({ visible, options, value, onChange, onClose }: Li
               </View>
               <View style={styles.itemAside}>
                 <View
-                  style={[
-                    styles.itemBadge,
-                    {
-                      backgroundColor: isSelected ? `${colors.primary}14` : colors.surfaceSecondary,
-                    },
-                  ]}
+                  style={styles.direction}
                 >
                   <Ionicons
                     name={dirIcon}
@@ -145,13 +136,16 @@ export function ListSortSheet({ visible, options, value, onChange, onClose }: Li
                   />
                   <Text
                     style={[
-                      styles.itemBadgeText,
+                      styles.directionText,
                       { color: isSelected ? colors.primary : colors.textSecondary },
                     ]}
                   >
                     {dirLabel}
                   </Text>
                 </View>
+                {isSelected ? (
+                  <Ionicons name="checkmark" size={18} color={colors.primary} />
+                ) : null}
               </View>
             </Pressable>
           );
@@ -163,14 +157,13 @@ export function ListSortSheet({ visible, options, value, onChange, onClose }: Li
 
 const styles = StyleSheet.create({
   list: {
-    gap: Spacing.sm,
+    gap: 0,
   },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
@@ -192,15 +185,12 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
     marginLeft: Spacing.sm,
   },
-  itemBadge: {
+  direction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    borderRadius: Radius.lg,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 6,
   },
-  itemBadgeText: {
+  directionText: {
     fontSize: FontSize.xs,
     fontWeight: '600',
   },
