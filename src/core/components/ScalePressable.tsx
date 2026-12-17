@@ -43,6 +43,7 @@ export function ScalePressable({
   const [pressed, setPressed] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
   const containerStyle = StyleSheet.flatten(style) ?? {};
+  const isRow = containerStyle.flexDirection === 'row' || containerStyle.flexDirection === 'row-reverse';
   const contentLayoutStyle: ViewStyle = {
     flexDirection: containerStyle.flexDirection,
     flexWrap: containerStyle.flexWrap,
@@ -53,7 +54,9 @@ export function ScalePressable({
     rowGap: containerStyle.rowGap,
     columnGap: containerStyle.columnGap,
     alignSelf: 'stretch',
-    flexGrow: containerStyle.justifyContent ? 1 : undefined,
+    // Let the animated wrapper fill the row so flexible children can use its width.
+    flexGrow: isRow || containerStyle.justifyContent ? 1 : undefined,
+    flexShrink: isRow ? 1 : undefined,
   };
   const renderContent = (state: PressableStateCallbackType) => (
     <AnimatedView style={[contentLayoutStyle, { transform: [{ scale }] }]}>

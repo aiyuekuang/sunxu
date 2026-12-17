@@ -360,6 +360,7 @@ CRM 宿主对 49 个再导出组件与来源基线逐文件比对后，修正与
 - 没有 `ListCard.Actions` 的普通详情行可以由 `SwipeableRow.onPress` 持有点击回调；子 `ListCard` 只负责内容和卡片样式。行点击直接调用宿主回调，不额外调用 `close()`；右滑操作按钮才先关闭操作区再执行动作。含有 `ListCard.Actions` 的卡片改由 `ListCard.onPress` 持有详情点击，左滑行只负责展示右侧溢出操作。
 - `SwipeableRow` 的行点击区和操作按钮使用 React Native `TouchableOpacity`。行内展示内容保持非交互，电话、评论等独立操作作为并列子项；避免在整行点击区内再包一层覆盖大面积的 Pressable。
 - `ScalePressable` 的缩放只作用于内部视觉层，外层按压目标保持不变形，避免 Android 列表虚拟化与动画变换造成点击命中区偏移。
+- 横排和反向横排的内部视觉层填充可用宽度并允许收缩，行内弹性文字容器可正常分配空间。调用方继续通过外层 `style` 指定布局。
 - `BottomSheet` 使用根级 `BottomSheetModalProvider` 提供的 portal host；不要在其内部再嵌套 `PortalProvider`，否则详情等弹层会收到点击状态却无法显示。
 - 主行点击必须立即打开详情，详情接口在弹层内继续加载；行内电话、评论等独立按钮须调用 `event.stopPropagation()`，避免一次点击同时执行行详情。
 
