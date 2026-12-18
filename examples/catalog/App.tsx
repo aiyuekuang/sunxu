@@ -38,6 +38,10 @@ import {
   LoadingView,
   ListActionCard,
   ListBulkActionBar,
+  isListBulkSelected,
+  setListBulkItem,
+  setListBulkPage,
+  type ListBulkSelectionValue,
   ListCard,
   ListFilterToolbar,
   ListScreenContainer,
@@ -1743,7 +1747,9 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
   const [customerFilterValues, setCustomerFilterValues] = useState<Record<string, string | undefined>>({});
   const [customerSort, setCustomerSort] = useState(defaultCustomerSort);
   const [customerSelectionMode, setCustomerSelectionMode] = useState(false);
-  const [selectedCustomerCodes, setSelectedCustomerCodes] = useState<string[]>([]);
+  const [customerSelection, setCustomerSelection] = useState<ListBulkSelectionValue<string>>({ mode: 'explicit', keys: [] });
+  const [customerPage, setCustomerPage] = useState(0);
+  const clearCustomerSelection = () => setCustomerSelection({ mode: 'explicit', keys: [] });
   const [detailActionFeedback, setDetailActionFeedback] = useState('');
   const [headerHistoryVisible, setHeaderHistoryVisible] = useState(false);
 
@@ -1858,11 +1864,18 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
   const matchesStatus = (item: (typeof customers)[number], status: CustomerStatus) => (
     status === 'all' || item.status === (status === 'active' ? '合作中' : '已暂停')
   );
-  const visibleCustomers = matchingCustomers
+  const filteredCustomers = matchingCustomers
     .filter((item) => matchesStatus(item, customerStatus))
     .sort((left, right) => customerSort.orderDir === 'ASC'
       ? left.code.localeCompare(right.code)
       : right.code.localeCompare(left.code));
+  const customerPageSize = 2;
+  const visibleCustomers = filteredCustomers.slice(customerPage * customerPageSize, (customerPage + 1) * customerPageSize);
+  const customerQueryKey = JSON.stringify([keyword, customerFilterValues, customerStatus]);
+  const selectedCustomerCount = customerSelection.mode === 'explicit'
+    ? customerSelection.keys.length
+    : Math.max(0, filteredCustomers.length - customerSelection.excludedKeys.length);
+  const selectedOnPageCount = visibleCustomers.filter((customer) => isListBulkSelected(customerSelection, customer.code)).length;
 
   return (
     <ListScreenContainer
@@ -1878,7 +1891,8 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             value: keyword,
             onChangeText: (value) => {
               setKeyword(value);
-              setSelectedCustomerCodes([]);
+              clearCustomerSelection();
+              setCustomerPage(0);
             },
             placeholder: '搜索客户名称或编码',
           }}
@@ -1889,6 +1903,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
                 ...current,
                 orderDir: current.orderDir === 'DESC' ? 'ASC' : 'DESC',
               }));
+              setCustomerPage(0);
             },
           }}
           filter={{
@@ -1896,7 +1911,8 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             values: customerFilterValues,
             onChange: (values) => {
               setCustomerFilterValues(values);
-              setSelectedCustomerCodes([]);
+              clearCustomerSelection();
+              setCustomerPage(0);
             },
             extra: !customerSelectionMode ? (
               <ActionButton
@@ -1904,7 +1920,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
                 size="sm"
                 accessibilityLabel="进入批量选择模式"
                 onPress={() => {
-                  setSelectedCustomerCodes([]);
+                  clearCustomerSelection();
                   setCustomerSelectionMode(true);
                 }}
               >
@@ -1920,7 +1936,8 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             activeKey: customerStatus,
             onChange: (value) => {
               setCustomerStatus(value);
-              setSelectedCustomerCodes([]);
+              clearCustomerSelection();
+              setCustomerPage(0);
             },
             countBadge: true,
           }}
@@ -1929,10 +1946,18 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
       selectionToolbar={customerSelectionMode ? (
         <ListBulkActionBar
           testID="catalog-customer-bulk-actions"
-          selection={{
+          selection={customerSelection.mode === 'explicit' ? {
             scope: 'page',
-            selectedCount: selectedCustomerCodes.length,
+            selectedCount: selectedCustomerCount,
+            selectedOnPageCount,
             selectableCount: visibleCustomers.length,
+            matchingCount: filteredCustomers.length,
+          } : {
+            scope: 'all-matching',
+            selectedCount: selectedCustomerCount,
+            matchingCount: filteredCustomers.length,
+            selectedOnPageCount,
+            selectableOnPageCount: visibleCustomers.length,
           }}
           actions={{
             primary: { id: 'assign', label: '批量分配', icon: 'account-multiple-outline' },
@@ -1942,14 +1967,15 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             ],
           }}
           onTogglePageSelection={(checked) => {
-            setSelectedCustomerCodes(checked ? visibleCustomers.map((customer) => customer.code) : []);
+            setCustomerSelection((current) => setListBulkPage(current, visibleCustomers.map((customer) => customer.code), checked));
           }}
+          onSelectAllMatching={() => setCustomerSelection({ mode: 'all-matching', queryKey: customerQueryKey, excludedKeys: [] })}
           onExitSelection={() => {
             setCustomerSelectionMode(false);
-            setSelectedCustomerCodes([]);
+            clearCustomerSelection();
           }}
           onActionPress={(action) => {
-            toast.info(`已触发${action.label}：${selectedCustomerCodes.length} 项`);
+            toast.info(`已触发${action.label}：${selectedCustomerCount} 项`);
           }}
         />
       ) : undefined}
@@ -1962,13 +1988,11 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             key={customer.code}
             onPress={() => setScreen('detail')}
             selection={customerSelectionMode ? {
-              checked: selectedCustomerCodes.includes(customer.code),
+              checked: isListBulkSelected(customerSelection, customer.code),
               accessibilityLabel: `选择客户 ${customer.name}`,
               accessibilityHint: '点击勾选此客户；点击卡片内容打开详情',
               onCheckedChange: (checked) => {
-                setSelectedCustomerCodes((current) => checked
-                  ? current.includes(customer.code) ? current : [...current, customer.code]
-                  : current.filter((code) => code !== customer.code));
+                setCustomerSelection((current) => setListBulkItem(current, customer.code, checked));
               },
             } : undefined}
           >
@@ -1983,6 +2007,13 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             </ListCard.Meta>
           </ListCard>
         ))}
+        {filteredCustomers.length > customerPageSize ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <ActionButton variant="text" disabled={customerPage === 0} onPress={() => setCustomerPage((page) => page - 1)}>上一页</ActionButton>
+            <AppText>{customerPage + 1} / {Math.ceil(filteredCustomers.length / customerPageSize)}</AppText>
+            <ActionButton variant="text" disabled={(customerPage + 1) * customerPageSize >= filteredCustomers.length} onPress={() => setCustomerPage((page) => page + 1)}>下一页</ActionButton>
+          </View>
+        ) : null}
       </ScrollView>
     </ListScreenContainer>
   );

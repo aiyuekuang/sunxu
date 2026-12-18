@@ -112,7 +112,8 @@ Catalog Web 在 390×844 和 320×740 视口验证了类型选择、清空、回
 - **稳定任务**：为确实提供批量操作的列表，以一致结构进入、浏览和退出多选模式；批量操作贴近其作用的数据列表。
 - **入口与位置**：仅当宿主提供至少一项当前可用的批量操作时，在现有 `toolbar` 中放置可见的选择入口（通常使用 `ActionButton`）。激活后通过 `ListScreenContainer.selectionToolbar` 插入 `ListBulkActionBar`；顺序固定为页头、搜索/筛选 `toolbar`、选择操作栏、结果区。批量栏不是详情底栏或全屏固定 footer，滚动结果不会被它覆盖。
 - **操作栏结构**：选择栏一直显示已选数量、当前选择范围、本页全选/半选/未选状态、一个主要动作、长尾动作菜单和“退出选择”。零项选中时仍保留范围、全选入口和退出控制；批量动作禁用，避免选择模式无处退出。窄屏和大字模式通过换行容纳内容，不裁切文案、不缩小控件触控目标。
-- **选择范围**：默认 `scope: 'page'`，`selectedCount` 与 `selectableCount` 明确代表当前页 ID，不把总查询数、已加载数或页数混为一个 `total`。只有宿主支持服务端或全量查询选择模型时，才提供 `matchingCount`、`onSelectAllResults` 并切换为 `scope: 'all-matching'`；此时宿主持有查询 token/ID 与排除项，并同时提供本页的选择计数。改动搜索、筛选或排序时，宿主必须清理或重新确认与旧查询不匹配的选择；分页时按既定范围保留或更新。
+- **选择范围**：默认 `scope: 'page'` 表示显式 ID 选择。跨页保留时同时传入 `selectedOnPageCount`，以区分总已选和本页已选。 `selectableCount` 表示当前页可选数，`matchingCount` 如提供应为整个查询的可选数，不能直接使用包含禁用项的列表总数。全选本页后才显示扩大范围的入口。已知可选数可使用 `onSelectAllResults(count)`，未知时可使用 `onSelectAllMatching()`。宿主确认范围后切换为 `scope: 'all-matching'`，提供本页及全范围计数。无限列表可用 `pageLabel="已加载"` 标明当前单位。
+- **选择值**：`ListBulkSelectionValue<Key>` 使用 `explicit/keys` 或 `all-matching/queryKey/excludedKeys`。宿主管理查询引用、权限、计数与请求；`queryKey` 只标识已应用查询，可由宿主映射到服务端范围凭证。使用 `isListBulkSelected`、`setListBulkItem`、`setListBulkPage` 更新当前查询中的可选 ID。全选后取消单条或本页将加入排除项。搜索、筛选、业务范围改变时清除旧选择；异步获取范围时丢弃过期响应。排序不改变成员范围时可以保留，分页按既定范围处理。
 - **动作 schema**：`ListBulkActionDescriptor` 使用稳定 `id`、可见 `label`、可选图标、主/中性/危险语义、disabled/loading 与可访问名称。一个 `primary` 常驻，其余动作放入 `overflow`。授权过滤、业务前置条件、危险操作确认、请求、成功/部分成功结果均由宿主负责；组件只 dispatch 稳定动作描述，防重复提交并展示执行态。失败由 `onActionError` 交回宿主，保留其选择集合以便修正或重试；成功后清空、保留或只清理成功记录也由宿主决定。
 - **空间与视觉**：沿用页面 surface 和主题 hairline 分隔线，左右采用 `Spacing.base`（16dp）内边距，控件间距优先 `Spacing.sm`（8dp）；数量采用 `Typography.bodyMedium` 级别，范围说明为辅助文字。选择栏单独占用内容高度，结果区在布局中自然缩小；宽屏尽量一行，窄屏可换为两行，动作按优先级排列并保持 iOS 44pt、Android 48dp 可达热区。
 - **边界**：列表数据、选择 ID、筛选/分页、跨页或全查询状态、权限、导航、API 与确认流程由宿主管理。Sunxu 不直接请求、推断权限或自动清空选择。

@@ -7,13 +7,52 @@ import { AppText } from './AppText';
 import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Spacing, Typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
+/** Host-owned selection. queryKey identifies the applied query, including its scope. */
+export type ListBulkSelectionValue<Key> =
+  | { mode: 'explicit'; keys: readonly Key[] }
+  | { mode: 'all-matching'; queryKey: string; excludedKeys: readonly Key[] };
+
+/** In all-matching mode, key must belong to the identified query. */
+export function isListBulkSelected<Key>(selection: ListBulkSelectionValue<Key>, key: Key): boolean {
+  return selection.mode === 'explicit'
+    ? selection.keys.includes(key)
+    : !selection.excludedKeys.includes(key);
+}
+
+export function setListBulkItem<Key>(
+  selection: ListBulkSelectionValue<Key>,
+  key: Key,
+  checked: boolean,
+): ListBulkSelectionValue<Key> {
+  return setListBulkPage(selection, [key], checked);
+}
+
+/** pageKeys must contain only selectable keys from the current query page. */
+export function setListBulkPage<Key>(
+  selection: ListBulkSelectionValue<Key>,
+  pageKeys: readonly Key[],
+  checked: boolean,
+): ListBulkSelectionValue<Key> {
+  const keys = new Set(selection.mode === 'explicit' ? selection.keys : selection.excludedKeys);
+  const add = selection.mode === 'explicit' ? checked : !checked;
+  for (const key of pageKeys) {
+    if (add) keys.add(key);
+    else keys.delete(key);
+  }
+  return selection.mode === 'explicit'
+    ? { mode: 'explicit', keys: [...keys] }
+    : { ...selection, excludedKeys: [...keys] };
+}
+
 export type ListBulkSelection =
   | {
-      /** The selected IDs are limited to the currently displayed page. */
+      /** Explicit selection, optionally retained across pages by the host. */
       scope: 'page';
       selectedCount: number;
       selectableCount: number;
-      /** Optional total for the current query; omit when query-wide selection is unsupported. */
+      /** Required when explicit selections can be retained across pages. */
+      selectedOnPageCount?: number;
+      /** Total selectable records in the current query; omit if unsupported or unknown. */
       matchingCount?: number;
     }
   | {
@@ -48,10 +87,14 @@ export interface ListBulkActionSet {
 export interface ListBulkActionBarProps {
   selection: ListBulkSelection;
   actions: ListBulkActionSet;
+  /** Scope name for the displayed selection unit. Use “已加载” for an infinite list. */
+  pageLabel?: string;
   /** Set the checked state for the current page; this does not change query scope. */
   onTogglePageSelection: (checked: boolean) => void;
   /** Optional host-supported transition from page IDs to all matching query results. */
   onSelectAllResults?: (matchingCount: number) => void;
+  /** Select all matching results when their selectable count is not yet known. */
+  onSelectAllMatching?: () => void;
   /** Exit selection mode and clear or otherwise reconcile host-owned selection state. */
   onExitSelection: () => void;
   onActionPress: (action: ListBulkActionDescriptor) => void | Promise<void>;
@@ -69,8 +112,10 @@ export interface ListBulkActionBarProps {
 export function ListBulkActionBar({
   selection,
   actions,
+  pageLabel = '本页',
   onTogglePageSelection,
   onSelectAllResults,
+  onSelectAllMatching,
   onExitSelection,
   onActionPress,
   onActionError,
@@ -93,17 +138,21 @@ export function ListBulkActionBar({
   );
   const selectedOnPage = Math.min(
     selectableOnPage,
-    Math.max(0, selection.scope === 'page' ? selection.selectedCount : selection.selectedOnPageCount),
+    Math.max(0, selection.scope === 'page'
+      ? selection.selectedOnPageCount ?? selection.selectedCount
+      : selection.selectedOnPageCount),
   );
   const pageChecked = selectableOnPage > 0 && selectedOnPage === selectableOnPage;
   const pageMixed = selectedOnPage > 0 && !pageChecked;
   const matchingCount = selection.matchingCount;
-  const selectionLabel = selection.scope === 'page' ? '当前页' : `全部筛选结果 · 共 ${matchingCount} 项`;
+  const selectionLabel = selection.scope === 'page'
+    ? selectedCount > selectedOnPage ? '含其他页' : pageLabel === '本页' ? '当前页' : pageLabel
+    : `筛选结果 · 共 ${matchingCount} 项`;
   const canSelectAllResults =
     selection.scope === 'page' &&
-    matchingCount !== undefined &&
-    matchingCount > selectableOnPage &&
-    Boolean(onSelectAllResults);
+    pageChecked &&
+    (matchingCount === undefined ? Boolean(onSelectAllMatching) : matchingCount > selectableOnPage) &&
+    Boolean(onSelectAllMatching || onSelectAllResults);
 
   const reportError = async (error: unknown, action: ListBulkActionDescriptor) => {
     if (!onActionError) {
@@ -159,8 +208,8 @@ export function ListBulkActionBar({
 
         <Pressable
           accessibilityRole="checkbox"
-          accessibilityLabel={`选择本页 ${selectableOnPage} 项`}
-          accessibilityHint={pageChecked ? '取消选择本页记录' : '选择当前页可操作的记录'}
+          accessibilityLabel={`选择${pageLabel} ${selectableOnPage} 项`}
+          accessibilityHint={pageChecked ? `取消选择${pageLabel}记录` : `选择${pageLabel}可操作的记录`}
           accessibilityState={{ checked: pageMixed ? 'mixed' : pageChecked, disabled: unavailable || selectableOnPage === 0 }}
           aria-checked={pageMixed ? 'mixed' : pageChecked}
           aria-disabled={unavailable || selectableOnPage === 0}
@@ -177,7 +226,7 @@ export function ListBulkActionBar({
             color={pageChecked || pageMixed ? colors.primary : colors.textTertiary}
             accessible={false}
           />
-          <AppText style={[styles.pageToggleLabel, { color: colors.textSecondary }]}>全选本页</AppText>
+          <AppText style={[styles.pageToggleLabel, { color: colors.textSecondary }]}>{`全选${pageLabel}`}</AppText>
         </Pressable>
 
         {canSelectAllResults ? (
@@ -185,12 +234,13 @@ export function ListBulkActionBar({
             variant="text"
             size="md"
             disabled={unavailable}
-            accessibilityLabel={`选择全部筛选结果，共 ${matchingCount} 项`}
+            accessibilityLabel={matchingCount === undefined ? '选择全部筛选结果' : `选择全部筛选结果，共 ${matchingCount} 项`}
             onPress={() => {
-              if (matchingCount !== undefined) onSelectAllResults?.(matchingCount);
+              if (onSelectAllMatching) onSelectAllMatching();
+              else if (matchingCount !== undefined) onSelectAllResults?.(matchingCount);
             }}
           >
-            选择全部 {matchingCount} 项
+            {matchingCount === undefined ? '选择全部筛选结果' : `选择全部 ${matchingCount} 项`}
           </ActionButton>
         ) : null}
 
