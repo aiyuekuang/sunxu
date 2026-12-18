@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from './AppText';
+import { useIsInsideBottomSheet } from './BottomSheetContext';
 import { MIN_TOUCH_TARGET, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
@@ -35,7 +37,7 @@ export type DialPadProps = DialPadBaseProps & (
   variant?: 'full';
   /** Current number. The host owns its value and may initialize or reset it. */
   value: string;
-  /** Called when a key is appended or the final character is removed. */
+  /** Called when the number is edited, pasted, appended to, or shortened. */
   onChangeText: (value: string) => void;
   /** Called with the current number. The host owns dialing and any result feedback. */
   onSubmit: (value: string) => void;
@@ -59,7 +61,14 @@ export type DialPadProps = DialPadBaseProps & (
   }
 );
 
-/** Controlled telephone keypad. It only edits and submits the supplied value. */
+/** Keep telephone symbols and discard formatting from pasted numbers. */
+function normalizeDialText(text: string, limit: number): string {
+  const cleaned = text.normalize('NFKC').replace(/[^0-9*#+]/g, '');
+  const prefix = cleaned.startsWith('+') ? '+' : '';
+  return (prefix + cleaned.replace(/\+/g, '')).slice(0, limit);
+}
+
+/** Controlled telephone keypad with native number editing and paste. */
 export function DialPad({
   value = '',
   onChangeText = () => undefined,
@@ -74,6 +83,8 @@ export function DialPad({
   onKeyPress,
 }: DialPadProps) {
   const { colors } = useTheme();
+  const insideBottomSheet = useIsInsideBottomSheet();
+  const NumberInput = insideBottomSheet ? BottomSheetTextInput : TextInput;
   const hasValue = value.length > 0;
   const limit = Math.max(0, Math.floor(maxLength));
   const keypadDisabled = disabled || (!onKeyPress && value.length >= limit);
@@ -93,18 +104,23 @@ export function DialPad({
 
   return (
     <View style={[styles.container, isFill && styles.fillContainer]}>
-      {variant === 'full' ? <AppText
-        style={[
-          styles.value,
-          { color: hasValue ? colors.text : colors.textMuted },
-        ]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        accessibilityRole="text"
-        accessibilityLabel={hasValue ? `当前号码 ${value}` : placeholder}
-      >
-        {value || placeholder}
-      </AppText> : null}
+      {variant === 'full' ? (
+        <NumberInput
+          style={[styles.value, { color: colors.text }]}
+          value={value}
+          onChangeText={(text) => onChangeText(normalizeDialText(text, limit))}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel="拨号号码"
+          accessibilityHint="长按可粘贴号码"
+          editable={!disabled && !isSubmitting}
+          keyboardType="phone-pad"
+          showSoftInputOnFocus={false}
+          autoCorrect={false}
+          autoCapitalize="none"
+          underlineColorAndroid="transparent"
+        />
+      ) : null}
 
       <View style={[styles.grid, isLarge && styles.gridLarge]}>
         {[0, 1, 2, 3].map((rowIndex) => (
@@ -218,6 +234,7 @@ const styles = StyleSheet.create({
   fillContainer: { width: '100%', maxWidth: 420, alignSelf: 'center' },
   value: {
     minHeight: 42,
+    padding: 0,
     fontSize: 26,
     lineHeight: 34,
     fontWeight: '600',
