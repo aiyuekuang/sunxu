@@ -803,3 +803,13 @@ const filters = [{
 ## ActionMenu 操作行呈现
 
 操作行默认只显示操作文案，不显示前导或末尾箭头。传入 `icon` 时显示指定图标，危险操作仍使用危险色。点击后关闭菜单并执行宿主回调。触发器、禁用状态和错误回调契约保持不变。
+
+## ListActionCard 操作 schema
+
+`ListActionCard` 组合 `ListCard`、`SwipeableRow` 和 `ActionMenu`。宿主通过
+`actions` 传入唯一 id、文案、Ionicons 图标、数字优先级和回调，并按权限及业务状态筛选。
+可选的禁用、加载、语义色和侧滑短文案随动作传入。优先级越大越靠前，同优先级保持声明顺序。
+`actionLimits.visible` 默认 3，范围 0–3。余下动作按顺序进入 `swipe`（默认 2），
+超过侧滑容量的动作进入省略号菜单。容量不含省略号入口。单个可见动作且无溢出时使用行尾图标。
+宿主须在记录详情提供侧滑动作的非手势入口。动作执行、权限和结果反馈由宿主负责。
+`distributeListActions` 提供相同的分配结果供调用方检查。

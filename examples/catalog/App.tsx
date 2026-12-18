@@ -36,6 +36,7 @@ import {
   Icon,
   InlineHint,
   LoadingView,
+  ListActionCard,
   ListBulkActionBar,
   ListCard,
   ListFilterToolbar,
@@ -722,6 +723,20 @@ function ComponentExamples({
               <ListCard.Title>候选实体选择示例</ListCard.Title>
               <ListCard.Subtitle>选择候选实体或直接拨打</ListCard.Subtitle>
             </ListCard>
+            <ListActionCard
+              onPress={() => setFeedback('已打开记录详情示例')}
+              accessibilityLabel="打开记录详情示例"
+              accessibilityHint="向左滑动查看更多操作"
+              actionLimits={{ visible: 2, swipe: 1 }}
+              actions={[
+                { id: 'edit', label: '编辑', priority: 100, icon: 'create-outline', tone: 'primary', onPress: () => setFeedback('已触发编辑') },
+                { id: 'follow', label: '跟进', priority: 90, icon: 'chatbubble-outline', onPress: () => setFeedback('已触发跟进') },
+                { id: 'archive', label: '归档', priority: 30, icon: 'archive-outline', onPress: () => setFeedback('已触发归档') },
+                { id: 'history', label: '查看历史', priority: 10, icon: 'time-outline', onPress: () => setFeedback('已触发查看历史') },
+              ]}
+            >
+              <ListCard.Title>操作优先级示例</ListCard.Title>
+            </ListActionCard>
             <SwipeableRow
               rightActions={[
                 {

@@ -9,6 +9,8 @@ import { FontSize } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 
 export interface SwipeAction {
+  /** Stable identity when labels can repeat. */
+  id?: string;
   /** Short label shown with the action icon after swiping. */
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
@@ -50,7 +52,7 @@ export function SwipeableRow({
       <View style={styles.actionsContainer}>
         {rightActions.map((action) => (
           <TouchableOpacity
-            key={action.label}
+            key={action.id ?? action.label}
             style={[
               styles.actionButton,
               {

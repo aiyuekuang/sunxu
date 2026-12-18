@@ -48,6 +48,7 @@ export * from './components/Icon';
 export * from './components/InlineHint';
 export * from './components/ListBulkActionBar';
 export * from './components/ListCard';
+export * from './components/ListActionCard';
 export * from './components/ListFilterToolbar';
 export * from './components/ListSortSheet';
 export * from './components/LoadingView';

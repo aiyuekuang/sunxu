@@ -58,6 +58,7 @@
   {"name":"InfoRow","source":"sunxu","layer":"composite","summary":"在详情中显示一个键值属性","demo":"detail"},
   {"name":"InlineHint","source":"sunxu","layer":"atomic","summary":"字段或界面局部的提示","demo":"components"},
   {"name":"InlineLoading","source":"sunxu","layer":"atomic","summary":"局部等待提示","demo":"components","features":["loading"]},
+  {"name":"ListActionCard","source":"sunxu","layer":"composite","summary":"按优先级分配卡片、侧滑和更多操作","demo":"components"},
   {"name":"ListBulkActionBar","source":"sunxu","layer":"composite","summary":"列表选择模式、范围提示与批量操作","demo":"list","features":["batch-actions"]},
   {"name":"ListCard","source":"sunxu","layer":"composite","summary":"列表结果项、摘要、状态与记录操作","demo":"list","features":["list-card"]},
   {"name":"ListFilterToolbar","source":"sunxu","layer":"composite","summary":"组合搜索行、排序、高级筛选与快捷条件","schema":"filterFieldComponents","demo":"list","features":["search","filters"]},
