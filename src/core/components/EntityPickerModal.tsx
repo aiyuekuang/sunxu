@@ -192,6 +192,7 @@ export function EntityPickerModal<T>({
       pageRef.current = nextPage;
       hasMoreRef.current = hasMoreEntityPickerResults(nextPage, PAGE_SIZE, res.total);
     } catch (e: unknown) {
+      if (generation !== generationRef.current) return;
       if (e instanceof Error && e.message === 'canceled') return;
       // 请求失败时停止加载更多，防止 onEndReached 无限循环；保留已加载结果并展示重试。
       hasMoreRef.current = false;
@@ -226,6 +227,12 @@ export function EntityPickerModal<T>({
   }, []);
 
   useEffect(() => {
+    if (!visible && prevVisibleRef.current) {
+      clearTimeout(searchTimerRef.current);
+      generationRef.current++;
+      categoryRequestRef.current++;
+      loadingRef.current = false;
+    }
     // Only reset when modal opens (visible: false → true), not on every initialSelected change
     if (visible && !prevVisibleRef.current) {
       generationRef.current++;
@@ -246,6 +253,13 @@ export function EntityPickerModal<T>({
     }
     prevVisibleRef.current = visible;
   }, [visible, load, loadCategories]);
+
+  useEffect(() => () => {
+    clearTimeout(searchTimerRef.current);
+    generationRef.current++;
+    categoryRequestRef.current++;
+    prevVisibleRef.current = false;
+  }, []);
 
   const handleSearch = (text: string) => {
     setKeyword(text);

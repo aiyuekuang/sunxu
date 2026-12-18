@@ -786,3 +786,7 @@ const filters = [{
 - 筛选项需要打开宿主已有的业务选择面板时，使用 `filterFieldComponents.quickTrigger`。配置 `placement: 'quick'`、字段键和 `label`，在 `props` 提供 `onPress` 以及适用的 `valueLabel`、`expanded`、`disabled` 和 `accessibilityLabel`。
 - `quickTrigger` 复用 `FilterQuickControl` 的触控尺寸、展开及选中语义。筛选值由 `FilterBar.values` 表达，面板的候选、确认或清空逻辑由宿主提供。选中值存在时显示可用的 `valueLabel`。宿主单独管理恢复逻辑时，为该项配置 `persist: false`。
 - Catalog「组件 → FilterBar」的「工作队列」演示注册入口、打开选择面板、已选回显和恢复全部。设备交互和读屏为 `UNVERIFIED`。
+
+### 实体选择器关闭与搜索
+
+`EntityPickerModal` 在关闭或卸载时取消待执行的搜索，废弃上一轮列表和分类请求。重新打开使用当前会话的候选数据，旧请求失败不会覆盖新会话状态。真机交互验证为 UNVERIFIED。
