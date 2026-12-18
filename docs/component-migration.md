@@ -8,6 +8,7 @@
 - `layout="fullWidth"` 用于紧贴页面导航栏的列表工具栏。外壳撑满上层可用宽度，使用和页头一致的 `surface`，以底部分隔线连接结果区。搜索、快捷项和状态行各自使用标准横向边距，深色主题为默认搜索框保留描边。省略 `layout` 时使用既有 `card` 布局。
 - `ListScreenContainer` 承载通栏工具栏时同时设置 `toolbarLayout="fullWidth"`，由工具栏负责边距和底部分隔线。其他工具栏沿用原来的外层留白与分隔线。
 - `sort` 可提供当前排序的读屏文案 `label` 与 `onPress`，排序选项、当前值与 `ListSortSheet` 由宿主管理。
+- `bulkSelection={{ onEnter, disabled }}` 提供统一的「批量操作」入口。有快捷筛选行时固定在该行末端，筛选内容可横向滚动。没有快捷筛选时与搜索框同行。选择模式下由宿主省略入口，并通过 `selectionToolbar` 显示 `ListBulkActionBar`。
 - `filter` 绑定现有 `FilterBar` 的 `filters`、`values`、`onChange` 和可选注册表。简单分类使用快捷单选项。复杂筛选可通过类型化 `rendererKey` 接入。高级条件的已应用计数、草稿和面板仍由同一个 `FilterBar` 管理。
 - `statusTabs` 绑定现有 `StatusTabs` 的选项、选中键和变更事件。可叠加使用的快捷条件和结果状态保持各自的值。请求、权限和默认值由宿主负责。
 - 高级面板打开时回填已应用条件。「重置」只清高级条件草稿，「应用」才提交，直接关闭保留此前生效的条件。排序通过 `sort` 接入，`filter` 不接收旧的 `leadingControl` 或 `onResetAll`。独立的 `FilterBar` 暂保留旧接口，用于现有调用迁移。
@@ -110,7 +111,7 @@ Catalog Web 在 390×844 和 320×740 视口验证了类型选择、清空、回
 ## ListScreenContainer 列表批量选择契约
 
 - **稳定任务**：为确实提供批量操作的列表，以一致结构进入、浏览和退出多选模式；批量操作贴近其作用的数据列表。
-- **入口与位置**：仅当宿主提供至少一项当前可用的批量操作时，在现有 `toolbar` 中放置可见的选择入口（通常使用 `ActionButton`）。激活后通过 `ListScreenContainer.selectionToolbar` 插入 `ListBulkActionBar`；顺序固定为页头、搜索/筛选 `toolbar`、选择操作栏、结果区。批量栏不是详情底栏或全屏固定 footer，滚动结果不会被它覆盖。
+- **入口与位置**：有可用批量操作时，通过 `ListFilterToolbar.bulkSelection` 提供统一入口。激活后通过 `ListScreenContainer.selectionToolbar` 插入 `ListBulkActionBar`；顺序固定为页头、搜索/筛选 `toolbar`、选择操作栏、结果区。批量栏不是详情底栏或全屏固定 footer，滚动结果不会被它覆盖。
 - **操作栏结构**：选择栏一直显示已选数量、当前选择范围、本页全选/半选/未选状态、一个主要动作、长尾动作菜单和“退出选择”。零项选中时仍保留范围、全选入口和退出控制；批量动作禁用，避免选择模式无处退出。窄屏和大字模式通过换行容纳内容，不裁切文案、不缩小控件触控目标。
 - **选择范围**：默认 `scope: 'page'` 表示显式 ID 选择。跨页保留时同时传入 `selectedOnPageCount`，以区分总已选和本页已选。 `selectableCount` 表示当前页可选数，`matchingCount` 如提供应为整个查询的可选数，不能直接使用包含禁用项的列表总数。全选本页后才显示扩大范围的入口。已知可选数可使用 `onSelectAllResults(count)`，未知时可使用 `onSelectAllMatching()`。宿主确认范围后切换为 `scope: 'all-matching'`，提供本页及全范围计数。无限列表可用 `pageLabel="已加载"` 标明当前单位。
 - **选择值**：`ListBulkSelectionValue<Key>` 使用 `explicit/keys` 或 `all-matching/queryKey/excludedKeys`。宿主管理查询引用、权限、计数与请求；`queryKey` 只标识已应用查询，可由宿主映射到服务端范围凭证。使用 `isListBulkSelected`、`setListBulkItem`、`setListBulkPage` 更新当前查询中的可选 ID。全选后取消单条或本页将加入排除项。搜索、筛选、业务范围改变时清除旧选择；异步获取范围时丢弃过期响应。排序不改变成员范围时可以保留，分页按既定范围处理。

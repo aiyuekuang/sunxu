@@ -6,6 +6,7 @@ import {
   Spacing,
 } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { ActionButton } from './ActionButton';
 import { FilterBar, type FilterBarProps, type FilterRendererRegistry } from './FilterBar';
 import { IconActionButton } from './IconActionButton';
 import { SearchBar, type SearchBarProps } from './SearchBar';
@@ -28,11 +29,17 @@ export interface ListFilterToolbarProps<
     onPress: () => void;
     active?: boolean;
   };
+  /** Enter list selection from the toolbar. Omit when no bulk actions are available. */
+  bulkSelection?: {
+    onEnter: () => void;
+    disabled?: boolean;
+  };
   /** The toolbar owns search actions; FilterBar owns quick and advanced conditions. */
   filter: FilterBarProps<Registry> & {
     hideAdvancedButton?: never;
     renderHeader?: never;
     quickRowDivider?: never;
+    quickRowAction?: never;
     leadingControl?: never;
     onResetAll?: never;
   };
@@ -48,12 +55,22 @@ export function ListFilterToolbar<
   layout = 'card',
   search,
   sort,
+  bulkSelection,
   filter,
   statusTabs,
 }: ListFilterToolbarProps<Registry, StatusKey>) {
   const { colors, isDark } = useTheme();
   const fullWidth = layout === 'fullWidth';
   const Surface = fullWidth ? View : SectionCard;
+  const hasQuickRow = Boolean(
+    filter.filters?.some((item) => item.placement === 'quick') ||
+    filter.quickFilters?.length || filter.leadingExtra || filter.extra,
+  );
+  const bulkEntry = bulkSelection ? (
+    <ActionButton variant="text" size="sm" disabled={bulkSelection.disabled} onPress={bulkSelection.onEnter}>
+      批量操作
+    </ActionButton>
+  ) : undefined;
 
   return (
     <Surface
@@ -66,6 +83,7 @@ export function ListFilterToolbar<
         leadingControl={undefined}
         onResetAll={undefined}
         quickRowDivider={!fullWidth}
+        quickRowAction={hasQuickRow ? bulkEntry : undefined}
         renderHeader={(advancedAction) => {
           const searchBar = (
             <SearchBar
@@ -88,7 +106,13 @@ export function ListFilterToolbar<
               ) : undefined}
             />
           );
-          return fullWidth ? <View style={styles.rowInset}>{searchBar}</View> : searchBar;
+          const header = !hasQuickRow && bulkEntry ? (
+            <View style={styles.searchRow}>
+              <View style={styles.searchField}>{searchBar}</View>
+              {bulkEntry}
+            </View>
+          ) : searchBar;
+          return fullWidth ? <View style={styles.rowInset}>{header}</View> : header;
         }}
       />
       {statusTabs && (
@@ -120,6 +144,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexShrink: 0,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  searchField: {
+    flex: 1,
+    minWidth: 0,
   },
   statusRow: {
     marginTop: Spacing.xs,

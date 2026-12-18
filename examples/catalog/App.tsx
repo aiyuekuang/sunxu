@@ -1906,6 +1906,12 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
               setCustomerPage(0);
             },
           }}
+          bulkSelection={!customerSelectionMode ? {
+            onEnter: () => {
+              clearCustomerSelection();
+              setCustomerSelectionMode(true);
+            },
+          } : undefined}
           filter={{
             filters: customerListFilters,
             values: customerFilterValues,
@@ -1914,19 +1920,6 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
               clearCustomerSelection();
               setCustomerPage(0);
             },
-            extra: !customerSelectionMode ? (
-              <ActionButton
-                variant="outlined"
-                size="sm"
-                accessibilityLabel="进入批量选择模式"
-                onPress={() => {
-                  clearCustomerSelection();
-                  setCustomerSelectionMode(true);
-                }}
-              >
-                选择
-              </ActionButton>
-            ) : undefined,
           }}
           statusTabs={{
             tabs: customerTabs.map((tab) => ({

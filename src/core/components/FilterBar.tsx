@@ -255,6 +255,8 @@ interface FilterBarCommonProps {
   renderHeader?: (advancedAction: FilterBarHeaderAction | undefined) => React.ReactNode;
   /** Set to false when the enclosing toolbar supplies a divider. */
   quickRowDivider?: boolean;
+  /** Independent action beside the scrollable quick filters. */
+  quickRowAction?: React.ReactNode;
   /** 额外筛选内容，渲染在快捷筛选行末尾（如 EntityFilterChip） */
   extra?: React.ReactNode;
   /** 行首控制项（如排序） */
@@ -361,6 +363,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
     hideAdvancedButton = false,
     renderHeader,
     quickRowDivider = true,
+    quickRowAction,
     extra,
     leadingControl,
     leadingExtra,
@@ -790,6 +793,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
         leadingControl ||
         leadingExtra ||
         extra ||
+        quickRowAction ||
         inlineAdvancedAction) && (
         <View
           ref={quickRowRef}
@@ -842,6 +846,7 @@ const ForwardedFilterBar = React.forwardRef<FilterBarRef, FilterBarImplementatio
 
             {extra}
           </ScrollView>
+          {quickRowAction ? <View style={styles.quickRowAction}>{quickRowAction}</View> : null}
           {/* 高级筛选按钮固定在最右侧，仅保留无背景图标 */}
           {inlineAdvancedAction && (
             <View style={[styles.advancedAction, { height: quickRowHeight }]}>
@@ -1107,6 +1112,10 @@ const styles = StyleSheet.create({
   advancedAction: {
     height: FILTER_ROW_TOUCH_TARGET,
     alignItems: 'center',
+    marginLeft: Spacing.xs,
+  },
+  quickRowAction: {
+    flexShrink: 0,
     marginLeft: Spacing.xs,
   },
   quickScrollContent: {
