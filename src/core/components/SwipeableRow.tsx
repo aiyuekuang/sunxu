@@ -11,6 +11,7 @@ import { useTheme } from '../theme/useTheme';
 export interface SwipeAction {
   /** Stable identity when labels can repeat. */
   id?: string;
+  accessibilityLabel?: string;
   /** Short label shown with the action icon after swiping. */
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
@@ -63,7 +64,7 @@ export function SwipeableRow({
             activeOpacity={0.7}
             disabled={action.disabled || action.loading}
             accessibilityRole="button"
-            accessibilityLabel={action.label}
+            accessibilityLabel={action.accessibilityLabel ?? action.label}
             accessibilityState={{ disabled: action.disabled || action.loading, busy: action.loading }}
             onPress={() => {
               swipeRef.current?.close();

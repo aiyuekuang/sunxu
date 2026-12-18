@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type React from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
@@ -46,6 +46,7 @@ export function ActionMenu({
 }: ActionMenuProps) {
   const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
+  const pendingActionId = useRef<string | null>(null);
   const items = actions.filter((item): item is ActionMenuItem => Boolean(item));
   const runAction = async (action: ActionMenuItem) => {
     try {
@@ -74,7 +75,12 @@ export function ActionMenu({
           testID={testID}
         />
       </View>
-      <BottomSheet visible={visible} onClose={() => setVisible(false)} title={title} maxHeightRatio={maxHeightRatio} dynamicHeight>
+      <BottomSheet visible={visible} onClose={() => setVisible(false)} onDismiss={() => {
+        const id = pendingActionId.current;
+        pendingActionId.current = null;
+        const action = items.find((item) => item.id === id);
+        if (action && !action.disabled) void runAction(action);
+      }} title={title} maxHeightRatio={maxHeightRatio} dynamicHeight>
         <View style={styles.list}>
           {items.map((item, index) => (
             <View key={item.id}>
@@ -86,8 +92,8 @@ export function ActionMenu({
                 disabled={item.disabled}
                 testID={testID ? `${testID}-action-${item.id}` : undefined}
                 onPress={() => {
+                  pendingActionId.current = item.id;
                   setVisible(false);
-                  void runAction(item);
                 }}
                 style={({ pressed }) => [styles.row, { opacity: item.disabled ? 0.45 : pressed ? 0.72 : 1 }]}
               >

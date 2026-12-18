@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import type React from 'react';
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { ActionMenu } from './ActionMenu';
+import { ActionButton } from './ActionButton';
 import { IconActionButton } from './IconActionButton';
 import { ListCard, type ListCardActionTone, type ListCardProps } from './ListCard';
 import { SwipeableRow, type SwipeAction } from './SwipeableRow';
@@ -15,6 +17,8 @@ export interface ListRecordAction {
   priority: number;
   icon: keyof typeof Ionicons.glyphMap;
   shortLabel?: string;
+  /** Earliest allowed location. Defaults to visible. */
+  minPlacement?: 'visible' | 'swipe' | 'overflow';
   tone?: ListCardActionTone;
   disabled?: boolean;
   loading?: boolean;
@@ -40,17 +44,58 @@ export function distributeListActions(actions: readonly ListRecordAction[], limi
       return priority(b.action.priority) - priority(a.action.priority) || a.index - b.index;
     })
     .map(({ action }) => action);
-  return {
-    visible: sorted.slice(0, visibleCount),
-    swipe: sorted.slice(visibleCount, visibleCount + swipeCount),
-    overflow: sorted.slice(visibleCount + swipeCount),
+  const placement: Record<'visible' | 'swipe' | 'overflow', ListRecordAction[]> = {
+    visible: [], swipe: [], overflow: [],
   };
+  for (const action of sorted) {
+    if ((!action.minPlacement || action.minPlacement === 'visible') && placement.visible.length < visibleCount) {
+      placement.visible.push(action);
+    } else if (action.minPlacement !== 'overflow' && placement.swipe.length < swipeCount) {
+      placement.swipe.push(action);
+    } else {
+      placement.overflow.push(action);
+    }
+  }
+  return placement;
 }
+
+// Share one native subscription across list rows.
+let screenReaderEnabled = false;
+let screenReaderSubscription: ReturnType<typeof AccessibilityInfo.addEventListener> | undefined;
+const screenReaderListeners = new Set<() => void>();
+const updateScreenReader = (enabled: boolean) => {
+  if (screenReaderEnabled === enabled) return;
+  screenReaderEnabled = enabled;
+  screenReaderListeners.forEach((listener) => listener());
+};
+const subscribeScreenReader = (listener: () => void) => {
+  if (Platform.OS === 'web') return () => {};
+  screenReaderListeners.add(listener);
+  if (!screenReaderSubscription) {
+    screenReaderSubscription = AccessibilityInfo.addEventListener('screenReaderChanged', updateScreenReader);
+    const subscription = screenReaderSubscription;
+    void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
+      if (screenReaderSubscription === subscription) updateScreenReader(enabled);
+    }).catch(() => {});
+  }
+  return () => {
+    screenReaderListeners.delete(listener);
+    if (!screenReaderListeners.size) {
+      screenReaderSubscription?.remove();
+      screenReaderSubscription = undefined;
+    }
+  };
+};
+const getScreenReaderSnapshot = () => Platform.OS === 'web' || screenReaderEnabled;
+const getServerScreenReaderSnapshot = () => false;
+const subscribeNothing = () => () => {};
 
 export interface ListActionCardProps extends Omit<ListCardProps, 'trailingAction'> {
   actions: readonly ListRecordAction[];
   actionLimits?: ListActionLimits;
   overflowTitle?: string;
+  /** Place a single short action beside the content when space permits. */
+  singleActionDisplay?: 'icon' | 'text' | 'footer';
 }
 
 /**
@@ -58,9 +103,16 @@ export interface ListActionCardProps extends Omit<ListCardProps, 'trailingAction
  * an overflow menu. The host owns availability and business effects. Provide
  * a non-gesture route to swipe actions in the record detail.
  */
-export function ListActionCard({ actions, actionLimits, overflowTitle, children, ...cardProps }: ListActionCardProps) {
+export function ListActionCard({ actions, actionLimits, overflowTitle, singleActionDisplay = 'footer', children, ...cardProps }: ListActionCardProps) {
   const { colors } = useTheme();
   const { visible, swipe, overflow } = distributeListActions(actions, actionLimits);
+  const needsAlternative = useSyncExternalStore(
+    cardProps.onPress ? subscribeNothing : subscribeScreenReader,
+    getScreenReaderSnapshot, getServerScreenReaderSnapshot,
+  ) && !cardProps.onPress;
+  // Rows without a detail action need a non-gesture route to their swipe actions.
+  const swipeItems = needsAlternative ? [] : swipe;
+  const menuItems = needsAlternative ? [...swipe, ...overflow] : overflow;
   const toneColor = (tone?: ListCardActionTone) => {
     switch (tone) {
       case 'neutral': return colors.textSecondary;
@@ -70,8 +122,9 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, children,
       default: return colors.primary;
     }
   };
-  const swipeActions: SwipeAction[] = swipe.map((action) => ({
+  const swipeActions: SwipeAction[] = swipeItems.map((action) => ({
     id: action.id,
+    accessibilityLabel: action.label,
     label: action.shortLabel ?? action.label,
     icon: action.icon,
     color: toneColor(action.tone),
@@ -79,8 +132,16 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, children,
     loading: action.loading,
     onPress: () => { void action.onPress(); },
   }));
-  const inline = visible.length === 1 && overflow.length === 0 ? visible[0] : undefined;
-  const trailingAction = inline ? (
+  const inline = visible.length === 1 && menuItems.length === 0 &&
+    (singleActionDisplay === 'icon' || (singleActionDisplay === 'text' && visible[0].label.length <= 6))
+    ? visible[0] : undefined;
+  const trailingAction = inline && singleActionDisplay === 'text' ? (
+    <ActionButton variant="text" size="sm" textColor={toneColor(inline.tone)}
+      disabled={inline.disabled} loading={inline.loading} accessibilityLabel={inline.label}
+      onPress={() => { void inline.onPress(); }}>
+      {inline.label}
+    </ActionButton>
+  ) : inline ? (
     <IconActionButton
       icon={({ size, color }) => <Ionicons name={inline.icon} size={size} color={color} accessible={false} />}
       tone={inline.tone === 'danger' ? 'danger' : inline.tone === 'success' ? 'success' : inline.tone === 'warning' ? 'warning' : inline.tone === 'neutral' ? 'neutral' : 'primary'}
@@ -89,8 +150,8 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, children,
       loading={inline.loading}
       onPress={() => { void inline.onPress(); }}
     />
-  ) : overflow.length ? (
-    <ActionMenu title={overflowTitle ?? '更多操作'} actions={overflow.map((action) => ({
+  ) : menuItems.length ? (
+    <ActionMenu title={overflowTitle ?? '更多操作'} actions={menuItems.map((action) => ({
       id: action.id,
       label: action.label,
       disabled: action.disabled || action.loading,
