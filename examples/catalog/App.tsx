@@ -1811,7 +1811,6 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
           visible={headerHistoryVisible}
           onClose={() => setHeaderHistoryVisible(false)}
           title="资料变更记录"
-          dynamicHeight
           maxHeightRatio={0.5}
         >
           <AppText>2026-11-05 09:30　更新了客户联系人信息。</AppText>

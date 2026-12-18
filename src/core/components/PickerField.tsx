@@ -12,6 +12,7 @@ import {
   Platform,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -74,6 +75,7 @@ export function PickerField({
   testID,
 }: PickerFieldProps) {
   const { colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const searchInputFontSize = useScaledFontSize(FontSize.base);
   const sheetRef = useRef<BottomSheetModal>(null);
   const [query, setQuery] = useState('');
@@ -127,12 +129,6 @@ export function PickerField({
   };
 
   const handleClear = () => onChange('');
-
-  const snapPoints = useMemo(() => {
-    if (options.length <= 5) return ['40%'];
-    if (options.length <= 10) return ['55%'];
-    return ['70%'];
-  }, [options.length]);
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -251,8 +247,8 @@ export function PickerField({
 
       <BottomSheetModal
         ref={sheetRef}
-        snapPoints={snapPoints}
-        enableDynamicSizing={false}
+        enableDynamicSizing
+        maxDynamicContentSize={windowHeight * 0.85}
         enablePanDownToClose
         stackBehavior="push"
         onChange={(index) => setIsOpen(index >= 0)}
