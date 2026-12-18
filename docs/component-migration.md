@@ -113,8 +113,10 @@ Catalog Web 在 390×844 和 320×740 视口验证了类型选择、清空、回
 - **稳定任务**：为确实提供批量操作的列表，以一致结构进入、浏览和退出多选模式；批量操作贴近其作用的数据列表。
 - **入口与位置**：有可用批量操作时，通过 `ListFilterToolbar.bulkSelection` 提供统一入口。激活后通过 `ListScreenContainer.selectionToolbar` 插入 `ListBulkActionBar`；顺序固定为页头、搜索/筛选 `toolbar`、选择操作栏、结果区。批量栏不是详情底栏或全屏固定 footer，滚动结果不会被它覆盖。
 - **操作栏结构**：选择栏一直显示已选数量、当前选择范围、本页全选/半选/未选状态、一个主要动作、长尾动作菜单和“退出选择”。零项选中时仍保留范围、全选入口和退出控制；批量动作禁用，避免选择模式无处退出。窄屏和大字模式通过换行容纳内容，不裁切文案、不缩小控件触控目标。
-- **选择范围**：默认 `scope: 'page'` 表示显式 ID 选择。跨页保留时同时传入 `selectedOnPageCount`，以区分总已选和本页已选。 `selectableCount` 表示当前页可选数，`matchingCount` 如提供应为整个查询的可选数，不能直接使用包含禁用项的列表总数。全选本页后才显示扩大范围的入口。已知可选数可使用 `onSelectAllResults(count)`，未知时可使用 `onSelectAllMatching()`。宿主确认范围后切换为 `scope: 'all-matching'`，提供本页及全范围计数。无限列表可用 `pageLabel="已加载"` 标明当前单位。
+- **选择范围**：默认 `scope: 'page'` 表示显式 ID 选择。跨页保留时同时传入 `selectedOnPageCount`，以区分总已选和本页已选。 `selectableCount` 表示当前页可选数，`matchingCount` 如提供应为整个查询的匹配数；若包含尚未预检的记录，宿主需在执行前展示服务端预检结果。全选本页后才显示扩大范围的入口。已知可选数可使用 `onSelectAllResults(count)`，未知时可使用 `onSelectAllMatching()`。宿主确认范围后切换为 `scope: 'all-matching'`，提供本页及全范围计数。无限列表可用 `pageLabel="已加载"` 标明当前单位。
 - **选择值**：`ListBulkSelectionValue<Key>` 使用 `explicit/keys` 或 `all-matching/queryKey/excludedKeys`。宿主管理查询引用、权限、计数与请求；`queryKey` 只标识已应用查询，可由宿主映射到服务端范围凭证。使用 `isListBulkSelected`、`setListBulkItem`、`setListBulkPage` 更新当前查询中的可选 ID。全选后取消单条或本页将加入排除项。搜索、筛选、业务范围改变时清除旧选择；异步获取范围时丢弃过期响应。排序不改变成员范围时可以保留，分页按既定范围处理。
+- **请求值**：`ListBulkRequestSelection<Filters>` 为 `explicit/ids` 或 `all-matching/filters/excludedIds`。使用 `toListBulkRequestSelection(selection, filters)` 从当前已应用的查询生成请求值。宿主提供去分页的领域查询参数，服务端重新校验查询、权限、租户与业务状态。全选不读取所有页面或收集全部 ID。若列表总数包含尚未完成业务预检的记录，范围计数表示匹配记录数。服务端支持业务预检时展示可处理与阻断数量，其他动作说明执行时逐项校验。大批量操作由服务端负责预检、执行和进度查询。
+- **本次验收**：请求转换与类型检查已完成，移动端实际渲染未验证，标记为 `UNVERIFIED`。
 - **动作 schema**：`ListBulkActionDescriptor` 使用稳定 `id`、可见 `label`、可选图标、主/中性/危险语义、disabled/loading 与可访问名称。一个 `primary` 常驻，其余动作放入 `overflow`。授权过滤、业务前置条件、危险操作确认、请求、成功/部分成功结果均由宿主负责；组件只 dispatch 稳定动作描述，防重复提交并展示执行态。失败由 `onActionError` 交回宿主，保留其选择集合以便修正或重试；成功后清空、保留或只清理成功记录也由宿主决定。
 - **空间与视觉**：沿用页面 surface 和主题 hairline 分隔线，左右采用 `Spacing.base`（16dp）内边距，控件间距优先 `Spacing.sm`（8dp）；数量采用 `Typography.bodyMedium` 级别，范围说明为辅助文字。选择栏单独占用内容高度，结果区在布局中自然缩小；宽屏尽量一行，窄屏可换为两行，动作按优先级排列并保持 iOS 44pt、Android 48dp 可达热区。
 - **边界**：列表数据、选择 ID、筛选/分页、跨页或全查询状态、权限、导航、API 与确认流程由宿主管理。Sunxu 不直接请求、推断权限或自动清空选择。

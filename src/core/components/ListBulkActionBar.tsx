@@ -12,6 +12,21 @@ export type ListBulkSelectionValue<Key> =
   | { mode: 'explicit'; keys: readonly Key[] }
   | { mode: 'all-matching'; queryKey: string; excludedKeys: readonly Key[] };
 
+/** Transport contract. Filters are supplied and validated by the host and server. */
+export type ListBulkRequestSelection<Filters> =
+  | { mode: 'explicit'; ids: string[] }
+  | { mode: 'all-matching'; filters: Filters; excludedIds: string[] };
+
+/** Convert UI state without fetching matching rows or sending the UI-only query key. */
+export function toListBulkRequestSelection<Filters>(
+  selection: ListBulkSelectionValue<string>,
+  filters: Filters,
+): ListBulkRequestSelection<Filters> {
+  return selection.mode === 'explicit'
+    ? { mode: 'explicit', ids: [...new Set(selection.keys)] }
+    : { mode: 'all-matching', filters, excludedIds: [...new Set(selection.excludedKeys)] };
+}
+
 /** In all-matching mode, key must belong to the identified query. */
 export function isListBulkSelected<Key>(selection: ListBulkSelectionValue<Key>, key: Key): boolean {
   return selection.mode === 'explicit'
