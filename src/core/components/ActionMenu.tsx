@@ -91,9 +91,8 @@ export function ActionMenu({
                 }}
                 style={({ pressed }) => [styles.row, { opacity: item.disabled ? 0.45 : pressed ? 0.72 : 1 }]}
               >
-                <MaterialCommunityIcons name={item.icon ?? 'chevron-right'} size={20} color={item.destructive ? colors.error : colors.primary} />
+                {item.icon ? <MaterialCommunityIcons accessible={false} name={item.icon} size={20} color={item.destructive ? colors.error : colors.primary} /> : null}
                 <AppText style={[styles.label, { color: item.destructive ? colors.error : colors.text }]}>{item.label}</AppText>
-                <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textTertiary} />
               </Pressable>
             </View>
           ))}

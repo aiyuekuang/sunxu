@@ -653,7 +653,7 @@ function ComponentExamples({
               <ActionMenu
                 title="客户操作"
                 actions={[
-                  { id: 'edit', label: '编辑资料', icon: 'pencil-outline', onPress: () => setFeedback('已触发编辑') },
+                  { id: 'edit', label: '编辑资料', onPress: () => setFeedback('已触发编辑') },
                   { id: 'archive', label: '归档客户', icon: 'archive-outline', destructive: true, onPress: () => setFeedback('已触发归档') },
                 ]}
               />
