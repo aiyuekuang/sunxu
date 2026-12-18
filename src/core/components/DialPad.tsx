@@ -26,6 +26,8 @@ interface DialPadBaseProps {
   disabled?: boolean;
   /** Overall control scale. `regular` preserves the 64dp keypad. */
   size?: 'regular' | 'large';
+  /** `fill` distributes keys across the available width. Defaults to circular keys. */
+  layout?: 'compact' | 'fill';
 }
 
 export type DialPadProps = DialPadBaseProps & (
@@ -66,6 +68,7 @@ export function DialPad({
   placeholder = '输入号码',
   disabled = false,
   size = 'regular',
+  layout = 'compact',
   isSubmitting = false,
   variant = 'full',
   onKeyPress,
@@ -77,6 +80,7 @@ export function DialPad({
   const canSubmit = hasValue && !disabled && !isSubmitting;
   const canDelete = hasValue && !disabled && !isSubmitting;
   const isLarge = size === 'large';
+  const isFill = layout === 'fill';
 
   const appendKey = (key: string) => {
     if (keypadDisabled) return;
@@ -88,7 +92,7 @@ export function DialPad({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isFill && styles.fillContainer]}>
       {variant === 'full' ? <AppText
         style={[
           styles.value,
@@ -112,6 +116,7 @@ export function DialPad({
                   style={({ pressed }) => [
                     styles.key,
                     isLarge && styles.keyLarge,
+                    isFill && styles.keyFill,
                     {
                       backgroundColor: pressed ? colors.border : colors.surfaceSecondary,
                       borderColor: colors.border,
@@ -159,6 +164,7 @@ export function DialPad({
           style={({ pressed }) => [
             styles.actionSlot,
             isLarge && styles.actionSlotLarge,
+            isFill && styles.actionSlotFill,
             pressed && canDelete && { opacity: 0.55 },
           ]}
           accessibilityRole="button"
@@ -178,6 +184,7 @@ export function DialPad({
           style={({ pressed }) => [
             styles.submitButton,
             isLarge && styles.submitButtonLarge,
+            isFill && styles.submitButtonFill,
             {
               backgroundColor: colors.primary,
               opacity: !canSubmit ? 0.58 : pressed ? 0.78 : 1,
@@ -200,7 +207,7 @@ export function DialPad({
             />
           )}
         </Pressable>
-        <View style={[styles.actionSlot, isLarge && styles.actionSlotLarge]} />
+        <View style={[styles.actionSlot, isLarge && styles.actionSlotLarge, isFill && styles.actionSlotFill]} />
       </View> : null}
     </View>
   );
@@ -208,6 +215,7 @@ export function DialPad({
 
 const styles = StyleSheet.create({
   container: { gap: 14 },
+  fillContainer: { width: '100%', maxWidth: 420, alignSelf: 'center' },
   value: {
     minHeight: 42,
     fontSize: 26,
@@ -229,6 +237,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keyLarge: { width: 80, height: 80 },
+  keyFill: { width: undefined, flex: 1, minWidth: 0 },
   keyText: { fontSize: 23, lineHeight: 26, fontWeight: '500' },
   keyTextLarge: { fontSize: 29, lineHeight: 33 },
   letters: {
@@ -252,6 +261,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionSlotLarge: { width: 80, height: 80 },
+  actionSlotFill: { width: undefined, flex: 1, minWidth: 0 },
   submitButton: {
     width: 64,
     height: 64,
@@ -261,4 +271,5 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.xl,
   },
   submitButtonLarge: { width: 72, height: 72 },
+  submitButtonFill: { marginHorizontal: 0 },
 });

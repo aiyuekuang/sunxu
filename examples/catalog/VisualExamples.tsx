@@ -52,6 +52,7 @@ export function VisualExamples({ onBack, footer }: { onBack: () => void; footer:
           <AppText style={[styles.sectionTitle, { color: colors.text }]}>DialPad · 拨号键盘</AppText>
           <DialPad
             size="large"
+            layout="fill"
             value={dialValue}
             onChangeText={setDialValue}
             onSubmit={setDialSubmitted}
