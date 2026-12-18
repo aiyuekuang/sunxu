@@ -372,7 +372,7 @@ CRM 宿主对 49 个再导出组件与来源基线逐文件比对后，修正与
 
 - `ListCard` 没有 `onPress` / `onLongPress` 时渲染普通 `View`，不创建禁用态 `TouchableOpacity` 边界。使用标准底部操作区时，通过 `ListCard.Actions` 把详情触控区与独立按钮分开；无底部操作区的左滑行可由 `SwipeableRow.onPress` 统一处理点击。
 - 固定在页面边缘的主操作使用 `FAB`，不要用默认透明的 `IconActionButton` 伪装浮动按钮。`FAB` 支持禁用状态、读屏状态、测试标识和 `StyleProp<ViewStyle>` 定位样式；普通行内图标动作按强调级别显式选 `plain`、`tinted` 或 `filled`。
-- `DialPad` 按键使用 `surfaceSecondary` 和 `border` 形成可辨识的圆形触控面；按压时变为边线色。颜色跟随主题，不由宿主覆盖样式。
+- `DialPad` 按键使用 `surfaceSecondary` 和 `border` 形成可辨识的触控面；按压时变为边线色。颜色跟随主题，不由宿主覆盖样式。
 - Catalog 展示拨号图标的填充状态、页面主操作 FAB，以及“整行进入详情 + 左滑更多操作”的标准组合。宿主不再把详情回调嵌在手势行中的内层卡片上。
 
 ## 2026-11-06 StatusTabs 轨道宽度与禁用态修正
@@ -418,9 +418,15 @@ CRM“客户 / 商机”导航的两个等宽 Tab 文字贴近格子左缘，而
 
 - **Anatomy/API**：号码显示、4×3 电话按键、删除末位按钮、提交按钮。受控 `value`、`onChangeText`、`onSubmit`；可选 `maxLength`（默认 20）、`placeholder`、全局 `disabled`、`isSubmitting` 和整体 `size`（`regular` / `large`，默认 `regular`）。按键追加标准 `1–9`, `*`, `0/+`, `#`；按键不会调用电话或权限 API。
 - **States**：空值显示占位且提交禁用；有值可删除/提交；按压态只改变按键底色/操作透明度；`disabled` 禁止所有按键；`isSubmitting` 显示原生 spinner 并禁用删除/提交，号码按键保留现有 CRM 行为；拨号成功、失败及重试由宿主反馈。选中、焦点可见、加载列表、空结果和 hover 不适用：组件没有选择模型、异步请求、结果集合或桌面指针目标。
-- **Tokens/layout/responsive**：主题背景、文本、次级文本、边线和主色来自 `useTheme`；默认键盘行间距 10dp、列间距 12dp、按键 64×64dp，`large` 为 80×80dp 并放大数字与字母，三列均固定尺寸并居中排列。父容器负责它与标题/表单的间距，避免在宽容器中横向拉伸成胶囊；`large` 在 320dp 及以上窄屏仍可容纳 3 列。
+- **Tokens/layout/responsive**：主题背景、文本、次级文本、边线和主色来自 `useTheme`；默认 `layout="compact"` 的键盘行间距 10dp、列间距 12dp、按键 64×64dp，`large` 为 80×80dp 并放大数字与字母。需要占满手机内容区时可使用 `layout="fill"`，三列等宽伸缩，保留对应高度和圆角，宽容器中最大宽度 420dp 并居中。父容器负责与标题/表单的间距。
 - **Accessibility**：每个键提供按钮角色、号码/星号/井号名称和添加提示；删除/提交提供描述性名称与禁用/忙碌状态；号码显示读出当前号码。触控面均不小于 64dp。读屏焦点顺序按视觉顺序从号码、按键、删除到提交；不使用颜色作为唯一禁用信号。
 - **Recovery/composition**：宿主通过更新 `value` 清空/恢复输入；可以放入 `BottomSheet` 或其他内容容器，不负责标题、安全区、关闭、授权、SIM 卡选择或错误提示。最近邻替代是页面自行拼按键、输入显示和提交按钮；它使同一职责的几何、可访问名称和 disabled/loading 行为继续散落在宿主，因此统一到共享组件。
+
+```tsx
+<DialPad layout="fill" value={number} onChangeText={setNumber} onSubmit={handleDial} />
+```
+
+Catalog 的拨号键盘示例展示通栏布局。默认圆形布局和键盘专用模式继续兼容。
 
 ### 2026-11-11 宽容器按键尺寸修正
 
