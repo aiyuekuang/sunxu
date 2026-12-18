@@ -1,18 +1,19 @@
 import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
+  BottomSheetFooter,
+  type BottomSheetFooterProps as NativeBottomSheetFooterProps,
   BottomSheetModal,
   BottomSheetScrollView,
-  BottomSheetView,
 } from '@gorhom/bottom-sheet';
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BackHandler,
-  Dimensions,
   Keyboard,
   Platform,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,7 +52,7 @@ interface BottomSheetBaseProps {
   maxHeightRatio?: number;
   /** 副标题，显示在标题下方 */
   subtitle?: string;
-  /** 启用动态高度，适用于短内容选择/说明弹层；带滚动表单时使用默认固定高度布局。 */
+  /** 默认按内容调整高度并在达到上限时滚动；false 使用固定吸附高度。 */
   dynamicHeight?: boolean;
   /** 是否允许从内容区域直接拖动 BottomSheet。默认滚动型表单关闭，动态高度弹窗开启。 */
   enableContentPanningGesture?: boolean;
@@ -125,13 +126,14 @@ export function BottomSheet({
   maxHeightRatio = 0.8,
   confirmButtonColor,
   subtitle,
-  dynamicHeight = false,
+  dynamicHeight = true,
   footer,
   renderFooter,
   enableContentPanningGesture = dynamicHeight,
 }: BottomSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const sheetRef = useRef<BottomSheetModal>(null);
   // 区分"由 visible prop 触发的关闭"和"用户手势触发的关闭"
   const closedByPropRef = useRef(false);
@@ -142,8 +144,8 @@ export function BottomSheet({
 
   const snapPoints = useMemo(() => [`${Math.round(maxHeightRatio * 100)}%`], [maxHeightRatio]);
   const maxDynamicContentSize = useMemo(
-    () => Dimensions.get('window').height * maxHeightRatio,
-    [maxHeightRatio],
+    () => windowHeight * maxHeightRatio,
+    [windowHeight, maxHeightRatio],
   );
 
   const cancelKeyboardRestore = useCallback(() => {
@@ -265,21 +267,22 @@ export function BottomSheet({
   );
 
   const footerContent = footer ?? renderFooter?.();
+  const hasFooter = Boolean(confirmText) || footerContent != null;
   const bodyPadBottom = confirmText || footerContent != null ? Spacing.base : insets.bottom || 16;
   // 手势导航区/底部横条不能压住操作按钮：系统 inset 之外再保底一段间距，
   // 并在有 inset 时追加一层留白，避免部分 ROM 只返回导航条高度时的贴边。
   const footerInset = Math.max(insets.bottom, Spacing.xl) + Spacing.xs;
-  const footerSurface = {
+  const footerSurface = useMemo(() => ({
     backgroundColor: colors.surface,
     borderTopColor: colors.border,
     paddingBottom: footerInset,
-  };
+  }), [colors.surface, colors.border, footerInset]);
   const confirmButtonDisabled = disabled && !loading;
   const visibleDisabledHint = confirmButtonDisabled
     ? (confirmDisabledHint ?? '请先完善必填项或处理页面提示后再提交')
     : undefined;
 
-  const footerEl = (
+  const footerEl = useMemo(() => (
     <>
       {confirmText && (
         <View style={[styles.confirmFooter, footerSurface]}>
@@ -315,7 +318,15 @@ export function BottomSheet({
         <View style={[styles.footer, footerSurface]}>{footerContent}</View>
       )}
     </>
-  );
+  ), [confirmText, visibleDisabledHint, footerSurface, closeDisabled, handleClose,
+    cancelText, confirmButtonDisabled, confirmButtonColor, onConfirm, disabled,
+    loading, footerContent]);
+
+  const renderSheetFooter = useMemo(() => function SheetFooter({
+    animatedFooterPosition,
+  }: NativeBottomSheetFooterProps) {
+    return <BottomSheetFooter animatedFooterPosition={animatedFooterPosition}>{footerEl}</BottomSheetFooter>;
+  }, [footerEl]);
 
   // NOTE:
   // Android 需要用 interactive + adjustPan 才会在输入时抬升弹窗；
@@ -332,7 +343,7 @@ export function BottomSheet({
     <BottomSheetModal
       ref={sheetRef}
       {...(dynamicHeight
-        ? { enableDynamicSizing: true, maxDynamicContentSize }
+        ? { enableDynamicSizing: true, maxDynamicContentSize, footerComponent: hasFooter ? renderSheetFooter : undefined }
         : { snapPoints, enableDynamicSizing: false })}
       enablePanDownToClose={!closeDisabled}
       enableContentPanningGesture={enableContentPanningGesture}
@@ -349,17 +360,17 @@ export function BottomSheet({
     >
       <BottomSheetInternalContext.Provider value={true}>
         {dynamicHeight ? (
-          /* dynamicHeight 模式：header/body/footer 全部放入 BottomSheetView，
-             避免普通 View 与 BottomSheetView 同级导致布局重叠 */
-          <BottomSheetView>
+          <BottomSheetScrollView
+            style={styles.bodyScroll}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+            stickyHeaderIndices={[0]}
+            enableFooterMarginAdjustment={hasFooter}
+            showsVerticalScrollIndicator={false}
+          >
             {headerEl}
             <View style={[styles.body, { paddingBottom: bodyPadBottom }]}>{children}</View>
-            {footerEl}
-            <Toast
-              config={toastConfig}
-              topOffset={Math.max(insets.top, Spacing.base) + Spacing.sm}
-            />
-          </BottomSheetView>
+          </BottomSheetScrollView>
         ) : (
           <>
             {headerEl}
@@ -373,13 +384,12 @@ export function BottomSheet({
               {children}
             </BottomSheetScrollView>
             {footerEl}
-            {/* Toast 必须在 gorhom portal 内渲染，否则 iOS FullWindowOverlay 遮挡根级 Toast */}
-            <Toast
-              config={toastConfig}
-              topOffset={Math.max(insets.top, Spacing.base) + Spacing.sm}
-            />
           </>
         )}
+        <Toast
+          config={toastConfig}
+          topOffset={Math.max(insets.top, Spacing.base) + Spacing.sm}
+        />
       </BottomSheetInternalContext.Provider>
     </BottomSheetModal>
   );

@@ -1,10 +1,8 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { FontSize, Spacing } from '../theme/tokens';
-import { useTheme } from '../theme/useTheme';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Spacing } from '../theme/tokens';
 import { ActionButton } from './ActionButton';
-import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { SelectableChip } from './SelectableChip';
 
@@ -37,7 +35,6 @@ export function ChoiceSheet({
   maxHeightRatio = 0.64,
   style,
 }: ChoiceSheetProps) {
-  const { colors } = useTheme();
   const [draft, setDraft] = useState(value);
   useEffect(() => {
     if (visible) setDraft(value);
@@ -71,8 +68,7 @@ export function ChoiceSheet({
       )}
     >
       <View style={[styles.content, style]}>
-        <AppText accessibilityRole="text" style={[styles.hint, { color: colors.primary }]}>单选</AppText>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.options} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={styles.options}>
           {options.map((option) => (
             <SelectableChip
               key={option.key}
@@ -82,7 +78,7 @@ export function ChoiceSheet({
               onPress={() => setDraft(option.key)}
             />
           ))}
-        </ScrollView>
+        </View>
       </View>
     </BottomSheet>
   );
@@ -90,8 +86,6 @@ export function ChoiceSheet({
 
 const styles = StyleSheet.create({
   content: { flexShrink: 1, paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
-  hint: { alignSelf: 'flex-end', marginTop: Spacing.xs, fontSize: FontSize.xs, fontWeight: '600' },
-  scroll: { flexShrink: 1 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, paddingVertical: Spacing.md },
   actions: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.sm },
   actionButton: { flex: 1 },
