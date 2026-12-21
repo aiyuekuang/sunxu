@@ -157,3 +157,5 @@ export default [
 ## 表单字段绑定
 
 宿主可用 `createFormFieldBinder<Values>()` 为稳定业务字段定义类型化绑定，再按页面分组引用生成的字段项。字段定义、业务规则、候选和表单状态由宿主管理。详情字段与操作可继续使用描述数组和公开组件组合。
+
+详情中稳定的标签和值可通过 `DetailCard.rows` 传入 `DetailInfoRow[]`，由组件处理行顺序和末行分隔。自定义内容继续使用 children。分组多选的字段校验通过 schema 的 `error` 传入，候选请求失败使用 `optionError`。扫码字段在只读时使用 `readOnly`，禁用操作时使用 `disabled`。

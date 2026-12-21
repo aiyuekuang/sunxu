@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useState } from 'react';
-import { Modal, StyleSheet, TouchableOpacity, View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Linking, Modal, Platform, StyleSheet, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
 import { useBottomSheetTextInput } from './BottomSheetContext';
-import { FontSize, Radius, Spacing } from '../theme/tokens';
+import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { useScaledFontSize } from '../theme/font-scale';
 import { toast, toastConfig } from '../toast';
@@ -21,6 +21,9 @@ export interface ScanInputProps {
   containerStyle?: ViewStyle;
   /** 禁止手动输入（仅支持扫码） */
   scanOnly?: boolean;
+  disabled?: boolean;
+  /** Display the value without editing, clearing or opening the camera. */
+  readOnly?: boolean;
   /** 限制录入长度；手动输入与扫码共用同一上限。 */
   maxLength?: number;
   /** 自定义扫码结果处理（如根据条码查找物料） */
@@ -36,6 +39,8 @@ export function ScanInput({
   error,
   containerStyle,
   scanOnly,
+  disabled = false,
+  readOnly = false,
   maxLength,
   onScanResult,
 }: ScanInputProps) {
@@ -46,18 +51,49 @@ export function ScanInput({
   const [scanning, setScanning] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
+  const scannedRef = useRef(false);
+  const requestingRef = useRef(false);
+  const lockedRef = useRef(disabled || readOnly);
+  lockedRef.current = disabled || readOnly;
+
+  useEffect(() => {
+    if (disabled || readOnly) setScanning(false);
+  }, [disabled, readOnly]);
 
   const handleScan = async () => {
-    if (!permission?.granted) {
-      const result = await requestPermission();
-      if (!result.granted) return;
+    if (lockedRef.current || requestingRef.current) return;
+    requestingRef.current = true;
+    try {
+      if (!permission?.granted) {
+        const result = await requestPermission();
+        if (!result.granted) {
+          if (!result.canAskAgain && Platform.OS !== 'web') {
+            Alert.alert('需要相机权限', '请在系统设置中允许相机访问后再扫描。', [
+              { text: '取消', style: 'cancel' },
+              { text: '打开设置', onPress: () => {
+                void Linking.openSettings().catch(() => toast.error('无法打开系统设置'));
+              } },
+            ]);
+          } else {
+            toast.info('请允许相机访问后再扫描');
+          }
+          return;
+        }
+      }
+      if (lockedRef.current) return;
+      scannedRef.current = false;
+      setScanned(false);
+      setScanning(true);
+    } catch {
+      toast.error('无法打开相机，请检查相机权限');
+    } finally {
+      requestingRef.current = false;
     }
-    setScanned(false);
-    setScanning(true);
   };
 
-  const handleBarCodeScanned = ({ data }: { data: string }) => {
-    if (scanned) return;
+  const handleBarCodeScanned = async ({ data }: { data: string }) => {
+    if (scannedRef.current || lockedRef.current) return;
+    scannedRef.current = true;
     setScanned(true);
     setScanning(false);
     if (maxLength && data.length > maxLength) {
@@ -65,9 +101,11 @@ export function ScanInput({
       return;
     }
     if (onScanResult) {
-      void Promise.resolve(onScanResult(data)).catch((error: unknown) => {
+      try {
+        await onScanResult(data);
+      } catch (error) {
         toast.error(error instanceof Error ? error.message : '扫码识别失败');
-      });
+      }
     } else {
       // 通过 hook 的 onChangeText 同步 internalValueRef，避免重挂载
       inputProps.onChangeText(data);
@@ -90,12 +128,14 @@ export function ScanInput({
           },
         ]}
       >
-        {scanOnly ? (
+        {scanOnly || readOnly ? (
           <Text
             style={[styles.valueText, { color: value ? colors.text : colors.textTertiary }]}
             numberOfLines={1}
+            accessibilityLabel={label}
+            accessibilityValue={{ text: value || '未填写' }}
           >
-            {value || placeholder}
+            {value || (readOnly ? '—' : placeholder)}
           </Text>
         ) : (
           <InputComponent
@@ -107,30 +147,39 @@ export function ScanInput({
             numberOfLines={1}
             maxLength={maxLength}
             autoCorrect={false}
+            editable={!disabled}
+            accessibilityLabel={label}
           />
         )}
 
-        {value.length > 0 && (
+        {!disabled && !readOnly && value.length > 0 && (
           <TouchableOpacity
             onPress={() => inputProps.onChangeText('')}
             hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`清除${label}`}
           >
             <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
           </TouchableOpacity>
         )}
 
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-        <TouchableOpacity
-          style={[styles.scanBtn, { backgroundColor: `${colors.primary}12` }]}
-          onPress={handleScan}
-          activeOpacity={0.7}
-          accessibilityRole="button"
-          accessibilityLabel={`扫描${label}`}
-          accessibilityHint="打开相机扫描条码"
-        >
-          <Ionicons name="scan-outline" size={18} color={colors.primary} />
-        </TouchableOpacity>
+        {!readOnly && (
+          <>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <TouchableOpacity
+              style={[styles.scanBtn, { backgroundColor: `${colors.primary}12`, opacity: disabled ? 0.45 : 1 }]}
+              onPress={handleScan}
+              disabled={disabled}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`扫描${label}`}
+              accessibilityHint="打开相机扫描条码"
+              accessibilityState={{ disabled }}
+            >
+              <Ionicons name="scan-outline" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       {error && <Text style={[styles.error, { color: colors.error }]}>{error}</Text>}
@@ -152,6 +201,8 @@ export function ScanInput({
             <TouchableOpacity
               style={styles.closeBtn}
               onPress={() => setScanning(false)}
+              accessibilityRole="button"
+              accessibilityLabel="关闭扫描"
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
               <Ionicons name="close" size={24} color={colors.textOnPrimary} />
@@ -192,7 +243,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.sm,
     paddingLeft: Spacing.md,
-    height: 42,
+    minHeight: Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET,
     gap: 6,
   },
   input: {
@@ -209,8 +260,8 @@ const styles = StyleSheet.create({
     height: 20,
   },
   scanBtn: {
-    width: 40,
-    height: 40,
+    width: Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET,
+    minHeight: Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET,
     borderTopRightRadius: Radius.sm,
     borderBottomRightRadius: Radius.sm,
     alignItems: 'center',

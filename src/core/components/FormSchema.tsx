@@ -6,7 +6,7 @@ import { DatePickerField } from './DatePickerField';
 import { EntityPickerField, type EntityPickerFieldProps } from './EntityPickerField';
 import { FormField, FormSwitch } from './FormField';
 import { FormSection } from './FormPage';
-import { GroupedChipSelectField } from './GroupedChipSelectField';
+import { GroupedChipSelectField, type GroupedChipSelectFieldProps } from './GroupedChipSelectField';
 import { MultiEntityPickerField, type MultiEntityPickerFieldProps } from './MultiEntityPickerField';
 import { PickerField } from './PickerField';
 import { QuickNumInput } from './QuickNumInput';
@@ -19,6 +19,25 @@ function FormMultiSelect(props: MultiSelectProps) {
   return <ChipSelectField {...props} multiple />;
 }
 
+type FormGroupedMultiSelectProps = Omit<GroupedChipSelectFieldProps, 'error'> & {
+  /** Field validation message. Options remain available for correction. */
+  error?: string;
+  /** Candidate loading failure. */
+  optionError?: string | null;
+};
+
+type FieldDefinition = {
+  [Type in Exclude<keyof typeof formFieldComponents, 'entity' | 'multiEntity'>]: {
+    type: Type;
+    props: ComponentProps<(typeof formFieldComponents)[Type]>;
+  };
+}[Exclude<keyof typeof formFieldComponents, 'entity' | 'multiEntity'>]
+  | { type: 'entity' | 'multiEntity' | 'custom'; props: object };
+
+function FormGroupedMultiSelect({ error, optionError, ...props }: FormGroupedMultiSelectProps) {
+  return <GroupedChipSelectField {...props} error={optionError} validationError={error} />;
+}
+
 /** Standard schema keys and the Sunxu components that implement them. */
 export const formFieldComponents = Object.freeze({
   text: FormField,
@@ -26,7 +45,7 @@ export const formFieldComponents = Object.freeze({
   date: DatePickerField,
   select: PickerField,
   multiSelect: FormMultiSelect,
-  groupedMultiSelect: GroupedChipSelectField,
+  groupedMultiSelect: FormGroupedMultiSelect,
   checkbox: CheckboxField,
   switch: FormSwitch,
   tree: TreePickerField,
@@ -50,7 +69,7 @@ export type FormValueSetter<Values extends object> = <Key extends keyof Values>(
 export function createFormFieldBinder<Values extends object>() {
   return function defineField<
     Key extends Extract<keyof Values, string>,
-    const Definition extends { type: string; props: object },
+    Definition extends FieldDefinition,
   >(
     key: Key,
     define: (value: Values[Key], onChange: (value: Values[Key]) => void) => Definition,

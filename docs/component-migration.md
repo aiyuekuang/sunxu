@@ -732,14 +732,14 @@ Catalog 的 `FilterBar` 示例覆盖快捷与高级注册项。设备渲染和�
 | `date` | `DatePickerField` | 按 `mode` 选择日期、日期时间或时间，沿用组件的字符串值契约。 |
 | `select` | `PickerField` | 单选，`value` 绑定选项键。 |
 | `multiSelect` | `ChipSelectField` | 多选，`value` 和 `onChange` 使用选项键数组，schema 自动传入 `multiple`。 |
-| `groupedMultiSelect` | `GroupedChipSelectField` | 分组选项，使用 `groups`、字符串数组 `value` 和 `onChange`。 |
+| `groupedMultiSelect` | `GroupedChipSelectField` | 分组选项，使用 `groups`、字符串数组 `value` 和 `onChange`。`error` 显示字段校验信息，`optionError` 表示候选加载失败。 |
 | `checkbox` | `CheckboxField` | 独立复选，使用布尔 `value` 和 `onValueChange`。 |
 | `switch` | `FormSwitch` | 开关，使用布尔 `value` 和 `onValueChange`。 |
 | `tree` | `TreePickerField` | 绑定节点 ID 和显示值，由宿主提供树查询、选择和清除逻辑。 |
 | `entity` | `EntityPickerField` | 单选实体，由宿主提供候选查询和实体标识、显示文案。 |
 | `multiEntity` | `MultiEntityPickerField` | 多选实体，绑定受控实体数组及其变更事件。 |
 | `attachment` | `AttachmentField` | 接收受控附件列表和新增、打开、移除、重试等回调。 |
-| `scan` | `ScanInput` | 使用字符串 `value` 和 `onChangeText`，扫码结果可通过 `onScanResult` 交给宿主处理。 |
+| `scan` | `ScanInput` | 使用字符串 `value` 和 `onChangeText`，扫码结果可通过 `onScanResult` 交给宿主处理。`disabled` 禁止操作，`readOnly` 仅展示值。 |
 
 实体字段使用 `FormSchemaSection<Components, Entities>` 的第二个类型参数按字段 `id` 指定实体项类型。例如，`type ContactEntities = { owner: Employee; reviewers: Employee }` 同时约束 `owner` 单选和 `reviewers` 多选的值、查询、标识提取和变更回调。可在视图上显式指定同一类型，写作 `<FormSchemaView<{}, ContactEntities> sections={sections} />`。
 
@@ -845,6 +845,21 @@ ActionMenu 选择操作后等待底部面板关闭，再执行仍可用的操作
 
 ## 操作错误与权限守卫
 
-`ListActionCard` 和 `DetailActionBar` 可传入 `onActionError` 接收同步异常和异步失败。未提供时记录到控制台。详情溢出操作在弹层关闭后重新检查当前动作的禁用和加载状态。
+`ListActionCard` 和 `DetailActionBar` 可传入 `onActionError` 接收同步异常和异步失败。未提供时记录到控制台并显示通用失败提示，需要宿主挂载 ToastHost 或兼容的 Toast 宿主。`ActionMenu` 使用相同的默认反馈。详情溢出操作在弹层关闭后重新检查当前动作的禁用和加载状态。
 
 `PermissionGuard` 始终调用宿主的 `checkAccess`，包括 `permissions` 为空时。宿主应为公开功能显式返回授权结果。此组件控制界面展示，服务端仍须独立鉴权。
+
+
+## 详情字段描述
+
+`DetailCard.rows` 接受有稳定 ID 的 `DetailInfoRow[]`，按顺序渲染 `InfoRow` 并处理末行分隔线。需要混合自定义内容时可继续传入 children，行列表会显示在 children 前。Catalog 的详情页使用该入口。
+
+```tsx
+import { DetailCard, type DetailInfoRow } from 'sunxu';
+
+const rows = [
+  { id: 'name', props: { label: '姓名', value: '林青' } },
+] satisfies readonly DetailInfoRow[];
+
+<DetailCard title="基本信息" rows={rows} />;
+```

@@ -21,6 +21,9 @@ export interface GroupedChipSelectFieldProps {
   onChange: (value: string[]) => void;
   loading?: boolean;
   error?: string | null;
+  /** Field validation message. Does not hide the available choices. */
+  validationError?: string;
+  required?: boolean;
   onRetry?: () => void;
   emptyText?: string;
   disabled?: boolean;
@@ -38,6 +41,8 @@ export function GroupedChipSelectField({
   onChange,
   loading = false,
   error,
+  validationError,
+  required,
   onRetry,
   emptyText = '暂无可选项',
   disabled,
@@ -59,7 +64,7 @@ export function GroupedChipSelectField({
     <View style={styles.container}>
       {label ? (
         <View style={styles.header}>
-          <FormLabel label={label} />
+          <FormLabel label={label} required={required} />
           {value.length > 0 && (
             <AppText style={[styles.summary, { color: colors.primary }]}>
               已选 {value.length} 项
@@ -117,6 +122,10 @@ export function GroupedChipSelectField({
           disabled={disabled}
         />
       ))}
+      {validationError ? (
+        <AppText accessibilityRole="alert" accessibilityLiveRegion="polite"
+          style={{ color: colors.error }}>{validationError}</AppText>
+      ) : null}
     </View>
   );
 }

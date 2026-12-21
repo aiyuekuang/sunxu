@@ -534,7 +534,7 @@
       ],
       "source_sha256": "be9cbafa9c63fce29bbf6b3be1a4d719b7caa6d3093b70cbe9fb2e0a43f9c0da",
       "status": "RETAINED",
-      "evidence": "Retained after generic-layer curation. Library and example TypeScript checks pass. The container preview covers only a subset of retained components; native visual behavior remains UNVERIFIED.",
+      "evidence": "Optional typed rows render InfoRow and own the final divider. Library and Catalog TypeScript checks pass; native rendering UNVERIFIED.",
       "export_subpath": "sunxu/core",
       "adaptation": "Generic behavior remains in the core layer; source aliases now point to core-owned modules.",
       "host_adapter": [
@@ -1182,7 +1182,7 @@
       ],
       "source_sha256": "3e03940c5c802f99b2401bf6c071db4b75d0846e7c4ac9ad8eaf6c5e018635b8",
       "status": "RETAINED",
-      "evidence": "Retained after generic-layer curation. Library and example TypeScript checks pass. The container preview covers only a subset of retained components; native visual behavior remains UNVERIFIED.",
+      "evidence": "Host checkAccess is invoked even for an empty permissions array. Library TypeScript and catalog checks pass; host authorization integration UNVERIFIED.",
       "export_subpath": "sunxu/core",
       "adaptation": "Generic behavior remains in the core layer; source aliases now point to core-owned modules.",
       "host_adapter": [
@@ -1355,7 +1355,7 @@
       ],
       "source_sha256": "d24fd1e66f4feab437043cd4b166d44b49b94d065577935d5d5dbdd7c0eb011c",
       "status": "RETAINED",
-      "evidence": "Retained after generic-layer curation. Library and example TypeScript checks pass. The container preview covers only a subset of retained components; native visual behavior remains UNVERIFIED.",
+      "evidence": "Read-only and disabled states, permission recovery and scan callback error handling added. Library and Catalog TypeScript checks pass; native camera interaction UNVERIFIED.",
       "export_subpath": "sunxu/core",
       "adaptation": "Generic behavior remains in the core layer; source aliases now point to core-owned modules.",
       "host_adapter": [

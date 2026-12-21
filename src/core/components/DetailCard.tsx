@@ -8,7 +8,9 @@ import { Icon, type IconName } from './Icon';
 
 export interface DetailCardProps {
   title?: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  /** Ordered, typed rows for repeated detail fields. Additional content may follow. */
+  rows?: readonly DetailInfoRow[];
   /** 卡片外层布局样式；style 仍只作用于内容卡片。 */
   containerStyle?: ViewStyle;
   style?: ViewStyle;
@@ -21,6 +23,7 @@ export interface DetailCardProps {
 export function DetailCard({
   title,
   children,
+  rows,
   containerStyle,
   style,
   noPadding,
@@ -49,6 +52,10 @@ export function DetailCard({
           style,
         ]}
       >
+        {rows?.map((row, index) => (
+          <InfoRow key={row.id} {...row.props}
+            last={index === rows.length - 1 && children == null} />
+        ))}
         {children}
       </View>
     </View>
@@ -69,6 +76,12 @@ export interface InfoRowProps {
   right?: React.ReactNode;
   /** 点击回调，有值时显示右侧箭头图标 */
   onPress?: () => void;
+}
+
+/** A stable row identity and the public properties of its display component. */
+export interface DetailInfoRow {
+  id: string;
+  props: Omit<InfoRowProps, 'last'>;
 }
 
 export function InfoRow({

@@ -16,7 +16,8 @@ export interface DetailAction {
   id: string;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  onPress: () => void | Promise<void>;
+  /** Async callbacks are supported. Return the promise for error handling. */
+  onPress: () => void;
   tone?: 'default' | 'destructive' | 'success';
   disabled?: boolean;
   loading?: boolean;

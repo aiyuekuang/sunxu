@@ -70,7 +70,7 @@ import {
   type EntityPickerFetchFn,
   type FilterRendererContext,
   type FormSchemaSection,
-  type InfoRowProps,
+  type DetailInfoRow,
   type AttachmentFieldItem,
   type BottomTabItem,
   type PickerOption,
@@ -103,11 +103,6 @@ type ComponentStatus = 'all' | 'waiting' | 'done';
 type TimelineFilterDemo = 'all' | 'calls' | 'followups' | 'others';
 type CustomerOpportunityDemo = 'customers' | 'opportunities';
 type BottomTabDemoKey = 'home' | 'tasks' | 'scan' | 'mine';
-
-type CatalogInfoRow = {
-  id: string;
-  props: Omit<InfoRowProps, 'last'>;
-};
 
 const screenTabs: { key: ScreenKey; label: string }[] = [
   { key: 'list', label: '列表' },
@@ -1790,7 +1785,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
           valueSelectable: true,
         },
       },
-    ] satisfies readonly CatalogInfoRow[];
+    ] satisfies readonly DetailInfoRow[];
 
     return (
       <DetailScreenContainer
@@ -1826,15 +1821,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
         }
       >
         {detailActionFeedback ? <AppText testID="detail-action-feedback">{detailActionFeedback}</AppText> : null}
-        <DetailCard title="基本信息">
-          {basicInfoRows.map((row, index) => (
-            <InfoRow
-              key={row.id}
-              {...row.props}
-              last={index === basicInfoRows.length - 1}
-            />
-          ))}
-        </DetailCard>
+        <DetailCard title="基本信息" rows={basicInfoRows} />
         <SectionCard title="最近跟进">
           <EmptyState variant="inline" title="暂无跟进记录" />
         </SectionCard>

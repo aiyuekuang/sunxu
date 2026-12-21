@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { runActionSafely } from '../utils/run-action';
 import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { IconActionButton } from './IconActionButton';
@@ -48,21 +49,6 @@ export function ActionMenu({
   const [visible, setVisible] = useState(false);
   const pendingActionId = useRef<string | null>(null);
   const items = actions.filter((item): item is ActionMenuItem => Boolean(item));
-  const runAction = async (action: ActionMenuItem) => {
-    try {
-      await action.onPress();
-    } catch (error) {
-      if (!onActionError) {
-        console.error(`ActionMenu action "${action.id}" failed`, error);
-        return;
-      }
-      try {
-        await onActionError(error, action);
-      } catch (reportError) {
-        console.error(`ActionMenu error handler failed for "${action.id}"`, reportError);
-      }
-    }
-  };
   if (!items.length) return null;
 
   return (
@@ -79,7 +65,7 @@ export function ActionMenu({
         const id = pendingActionId.current;
         pendingActionId.current = null;
         const action = items.find((item) => item.id === id);
-        if (action && !action.disabled) void runAction(action);
+        if (action && !action.disabled) void runActionSafely(action, onActionError);
       }} title={title} maxHeightRatio={maxHeightRatio} dynamicHeight>
         <View style={styles.list}>
           {items.map((item, index) => (
