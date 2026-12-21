@@ -6,9 +6,11 @@ import { DatePickerField } from './DatePickerField';
 import { EntityPickerField, type EntityPickerFieldProps } from './EntityPickerField';
 import { FormField, FormSwitch } from './FormField';
 import { FormSection } from './FormPage';
+import { GroupedChipSelectField } from './GroupedChipSelectField';
 import { MultiEntityPickerField, type MultiEntityPickerFieldProps } from './MultiEntityPickerField';
 import { PickerField } from './PickerField';
 import { QuickNumInput } from './QuickNumInput';
+import { ScanInput } from './ScanInput';
 import { TreePickerField } from './TreePickerField';
 
 type MultiSelectProps = Omit<Extract<ChipSelectFieldProps, { multiple: true }>, 'multiple'>;
@@ -24,13 +26,41 @@ export const formFieldComponents = Object.freeze({
   date: DatePickerField,
   select: PickerField,
   multiSelect: FormMultiSelect,
+  groupedMultiSelect: GroupedChipSelectField,
   checkbox: CheckboxField,
   switch: FormSwitch,
   tree: TreePickerField,
   entity: EntityPickerField,
   multiEntity: MultiEntityPickerField,
   attachment: AttachmentField,
+  scan: ScanInput,
 });
+
+/** A host-owned setter that preserves the value type for each form key. */
+export type FormValueSetter<Values extends object> = <Key extends keyof Values>(
+  key: Key,
+  value: Values[Key],
+) => void;
+
+/**
+ * Define reusable field bindings against a host form model. The definition
+ * receives the value and a setter for its own key. Layout and state stay with
+ * the host; the resulting item can be used in a FormSchemaSection.
+ */
+export function createFormFieldBinder<Values extends object>() {
+  return function defineField<
+    Key extends Extract<keyof Values, string>,
+    const Definition extends { type: string; props: object },
+  >(
+    key: Key,
+    define: (value: Values[Key], onChange: (value: Values[Key]) => void) => Definition,
+  ) {
+    return (values: Values, setValue: FormValueSetter<Values>): Definition & { id: Key } => ({
+      ...define(values[key], (value) => setValue(key, value)),
+      id: key,
+    });
+  };
+}
 
 export type FormSchemaComponents = Readonly<Record<string, ComponentType<never>>>;
 type NoCustomComponents = Record<never, never>;

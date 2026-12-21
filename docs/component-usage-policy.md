@@ -153,3 +153,7 @@ export default [
 `component-classification` 检查导出的 React 组件是否有分类注释；业务专用组件必须包含领域和理由。`page-container` 要求受管页面标注 `@sunxu-page`，并检查实际返回的根容器。`required-components` 根据 `@sunxu-use` 检查该组件实际使用的共享控件。`no-native-text` 禁止受管屏幕直接渲染从 `react-native` 导入的 `Text`，改用 `AppText`。新宿主须将这些规则作为 lint 错误接入本地开发和 CI；不能只在 Sunxu 仓库检查，因为依赖组件库不会自动约束消费端。
 
 **例外写在组件或页面的 JSDoc 注释中**，并说明场景、原因和替代方案。单行 JSX 需要抑制 `no-native-text` 时，使用带说明的 ESLint 行注释，例如 `{/* eslint-disable-next-line sunxu/no-native-text -- Native control requires this exact Text node; AppText cannot represent it. */}`，并由评审确认。若已有页面违反规则，应先补上正确组件或有依据的例外，再开启 CI 门禁；不为历史问题永久关闭规则。
+
+## 表单字段绑定
+
+宿主可用 `createFormFieldBinder<Values>()` 为稳定业务字段定义类型化绑定，再按页面分组引用生成的字段项。字段定义、业务规则、候选和表单状态由宿主管理。详情字段与操作可继续使用描述数组和公开组件组合。

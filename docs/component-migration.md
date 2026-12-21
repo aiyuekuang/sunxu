@@ -732,12 +732,14 @@ Catalog 的 `FilterBar` 示例覆盖快捷与高级注册项。设备渲染和�
 | `date` | `DatePickerField` | 按 `mode` 选择日期、日期时间或时间，沿用组件的字符串值契约。 |
 | `select` | `PickerField` | 单选，`value` 绑定选项键。 |
 | `multiSelect` | `ChipSelectField` | 多选，`value` 和 `onChange` 使用选项键数组，schema 自动传入 `multiple`。 |
+| `groupedMultiSelect` | `GroupedChipSelectField` | 分组选项，使用 `groups`、字符串数组 `value` 和 `onChange`。 |
 | `checkbox` | `CheckboxField` | 独立复选，使用布尔 `value` 和 `onValueChange`。 |
 | `switch` | `FormSwitch` | 开关，使用布尔 `value` 和 `onValueChange`。 |
 | `tree` | `TreePickerField` | 绑定节点 ID 和显示值，由宿主提供树查询、选择和清除逻辑。 |
 | `entity` | `EntityPickerField` | 单选实体，由宿主提供候选查询和实体标识、显示文案。 |
 | `multiEntity` | `MultiEntityPickerField` | 多选实体，绑定受控实体数组及其变更事件。 |
 | `attachment` | `AttachmentField` | 接收受控附件列表和新增、打开、移除、重试等回调。 |
+| `scan` | `ScanInput` | 使用字符串 `value` 和 `onChangeText`，扫码结果可通过 `onScanResult` 交给宿主处理。 |
 
 实体字段使用 `FormSchemaSection<Components, Entities>` 的第二个类型参数按字段 `id` 指定实体项类型。例如，`type ContactEntities = { owner: Employee; reviewers: Employee }` 同时约束 `owner` 单选和 `reviewers` 多选的值、查询、标识提取和变更回调。可在视图上显式指定同一类型，写作 `<FormSchemaView<{}, ContactEntities> sections={sections} />`。
 
@@ -766,6 +768,26 @@ export function ContactFields() {
 ```
 
 Catalog 的「表单」页提供使用模拟数据的可编辑示例，包含标准注册项和宿主注册的复杂字段。实际设备渲染、交互和无障碍状态为 `UNVERIFIED`。
+
+### 类型化字段绑定
+
+`createFormFieldBinder<Values>()` 可将重复的字段绑定定义放在宿主字段字典中。字段键决定读取的值和变更回调的类型，生成的项使用该键作为 ID。每次渲染传入当前值和宿主 setter，仍用 `FormSchemaSection` 检查最终组件 props。
+
+```tsx
+import { createFormFieldBinder, type FormSchemaSection } from 'sunxu';
+
+type Values = { name: string };
+const defineField = createFormFieldBinder<Values>();
+const nameField = defineField('name', (value, onChangeText) => ({
+  type: 'text',
+  props: { label: '姓名', value, onChangeText },
+}));
+
+// 在宿主渲染时传入当前表单值与 setter。
+const sections = [
+  { id: 'contact', items: [nameField(values, setValue)] },
+] satisfies readonly FormSchemaSection[];
+```
 
 ## GroupedChipSelectField 与 QuickMultiSelectFilter
 
@@ -820,3 +842,9 @@ const filters = [{
 `distributeListActions` 提供相同的分配结果供调用方检查。
 
 ActionMenu 选择操作后等待底部面板关闭，再执行仍可用的操作，避免后续弹层同时打开。
+
+## 操作错误与权限守卫
+
+`ListActionCard` 和 `DetailActionBar` 可传入 `onActionError` 接收同步异常和异步失败。未提供时记录到控制台。详情溢出操作在弹层关闭后重新检查当前动作的禁用和加载状态。
+
+`PermissionGuard` 始终调用宿主的 `checkAccess`，包括 `permissions` 为空时。宿主应为公开功能显式返回授权结果。此组件控制界面展示，服务端仍须独立鉴权。

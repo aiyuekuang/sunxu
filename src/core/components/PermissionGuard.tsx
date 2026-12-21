@@ -30,7 +30,6 @@ export function PermissionGuard({
   children,
 }: PermissionGuardProps) {
   const { colors } = useTheme();
-  if (permissions.length === 0) return <>{children}</>;
   const access = checkAccess(permissions, requiredPermissions);
   if (access.authorized) return <>{children}</>;
   const isFeatureHidden = access.featureVisible === false;

@@ -14,6 +14,7 @@ import {
   ChipSelectField,
   CheckboxField,
   ControlSize,
+  createFormFieldBinder,
   DateNavigator,
   DetailCard,
   DetailActionBar,
@@ -1463,6 +1464,7 @@ type CustomerFormEntities = {
 
 type CustomerFormValues = {
   name: string;
+  referenceCode: string;
   contact: string;
   phone: string;
   notes: string;
@@ -1478,9 +1480,34 @@ type CustomerFormValues = {
   attachments: AttachmentFieldItem[];
 };
 
+const defineCustomerField = createFormFieldBinder<CustomerFormValues>();
+const customerNameField = defineCustomerField('name', (value, onChangeText) => ({
+  type: 'text',
+  props: {
+    testID: 'catalog-form-customer-name',
+    label: '客户名称',
+    placeholder: '请输入客户名称',
+    required: true,
+    value,
+    onChangeText,
+  },
+}));
+const customerPhoneField = defineCustomerField('phone', (value, onChangeText) => ({
+  type: 'text',
+  props: {
+    testID: 'catalog-form-phone',
+    label: '联系电话',
+    placeholder: '请输入联系电话',
+    keyboardType: 'phone-pad',
+    value,
+    onChangeText,
+  },
+}));
+
 function CatalogCustomerForm({ onNavigate }: { onNavigate: (screen: ScreenKey) => void }) {
   const [values, setValues] = useState<CustomerFormValues>({
     name: '',
+    referenceCode: '',
     contact: '',
     phone: '',
     notes: '',
@@ -1517,16 +1544,14 @@ function CatalogCustomerForm({ onNavigate }: { onNavigate: (screen: ScreenKey) =
       title: '客户信息',
       testID: 'catalog-form-customer',
       items: [
+        customerNameField(values, updateField),
         {
-          id: 'customer-name',
-          type: 'text',
+          id: 'referenceCode',
+          type: 'scan',
           props: {
-            testID: 'catalog-form-customer-name',
-            label: '客户名称',
-            placeholder: '请输入客户名称',
-            required: true,
-            value: values.name,
-            onChangeText: (value) => updateField('name', value),
+            label: '客户识别码',
+            value: values.referenceCode,
+            onChangeText: (value) => updateField('referenceCode', value),
           },
         },
         {
@@ -1548,18 +1573,7 @@ function CatalogCustomerForm({ onNavigate }: { onNavigate: (screen: ScreenKey) =
             onChangeText: (value) => updateField('contact', value),
           },
         },
-        {
-          id: 'phone',
-          type: 'text',
-          props: {
-            testID: 'catalog-form-phone',
-            label: '联系电话',
-            placeholder: '请输入联系电话',
-            keyboardType: 'phone-pad',
-            value: values.phone,
-            onChangeText: (value) => updateField('phone', value),
-          },
-        },
+        customerPhoneField(values, updateField),
         {
           id: 'notes',
           type: 'text',
@@ -1604,11 +1618,14 @@ function CatalogCustomerForm({ onNavigate }: { onNavigate: (screen: ScreenKey) =
         },
         {
           id: 'interests',
-          type: 'multiSelect',
+          type: 'groupedMultiSelect',
           props: {
             label: '关注方向',
             value: values.interests,
-            options: customerInterestOptions,
+            groups: [
+              { key: 'services', label: '服务', options: customerInterestOptions.slice(0, 2) },
+              { key: 'delivery', label: '交付', options: customerInterestOptions.slice(2) },
+            ],
             onChange: (value) => updateField('interests', value),
           },
         },

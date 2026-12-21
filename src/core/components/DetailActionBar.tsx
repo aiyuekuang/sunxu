@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { runActionSafely } from '../utils/run-action';
 import { BottomSheet } from './BottomSheet';
 
 /**
@@ -15,7 +16,7 @@ export interface DetailAction {
   id: string;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
-  onPress: () => void;
+  onPress: () => void | Promise<void>;
   tone?: 'default' | 'destructive' | 'success';
   disabled?: boolean;
   loading?: boolean;
@@ -25,6 +26,7 @@ export interface DetailAction {
 export interface DetailActionBarProps {
   /** Actions are ordered by task priority; the first four remain in the bar. */
   actions: DetailAction[];
+  onActionError?: (error: unknown, action: DetailAction) => void | Promise<void>;
   /** Set false when the parent footer or safe-area container already owns the bottom inset. */
   includeBottomInset?: boolean;
   /** Shared semantic cap; the remaining actions are disclosed through the ellipsis sheet. */
@@ -61,6 +63,7 @@ export interface DetailActionBarProps {
  */
 export function DetailActionBar({
   actions,
+  onActionError,
   includeBottomInset = true,
   maxVisibleActions = 4,
 }: DetailActionBarProps) {
@@ -89,7 +92,7 @@ export function DetailActionBar({
     const actionId = pendingActionIdRef.current;
     pendingActionIdRef.current = null;
     const action = actionsRef.current.find((item) => item.id === actionId);
-    action?.onPress();
+    if (action && !action.disabled && !action.loading) void runActionSafely(action, onActionError);
   };
 
   const actionColor = (action: DetailAction) => {
@@ -122,7 +125,7 @@ export function DetailActionBar({
                 pressed && !action.disabled && !action.loading && styles.pressed,
                 action.disabled && !action.loading && styles.disabled,
               ]}
-              onPress={action.onPress}
+              onPress={() => { void runActionSafely(action, onActionError); }}
               disabled={action.disabled || action.loading}
               accessibilityRole="button"
               accessibilityLabel={action.label}

@@ -3,6 +3,7 @@ import type React from 'react';
 import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { useTheme } from '../theme/useTheme';
+import { runActionSafely } from '../utils/run-action';
 import { ActionMenu } from './ActionMenu';
 import { ActionButton } from './ActionButton';
 import { IconActionButton } from './IconActionButton';
@@ -92,6 +93,8 @@ const subscribeNothing = () => () => {};
 
 export interface ListActionCardProps extends Omit<ListCardProps, 'trailingAction'> {
   actions: readonly ListRecordAction[];
+  /** Receives failures from visible, swipe and overflow actions. */
+  onActionError?: (error: unknown, action: ListRecordAction) => void | Promise<void>;
   actionLimits?: ListActionLimits;
   overflowTitle?: string;
   /** Place a single short action beside the content when space permits. */
@@ -103,7 +106,7 @@ export interface ListActionCardProps extends Omit<ListCardProps, 'trailingAction
  * an overflow menu. The host owns availability and business effects. Provide
  * a non-gesture route to swipe actions in the record detail.
  */
-export function ListActionCard({ actions, actionLimits, overflowTitle, singleActionDisplay = 'footer', children, ...cardProps }: ListActionCardProps) {
+export function ListActionCard({ actions, actionLimits, overflowTitle, onActionError, singleActionDisplay = 'footer', children, ...cardProps }: ListActionCardProps) {
   const { colors } = useTheme();
   const { visible, swipe, overflow } = distributeListActions(actions, actionLimits);
   const needsAlternative = useSyncExternalStore(
@@ -130,7 +133,7 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, singleAct
     color: toneColor(action.tone),
     disabled: action.disabled,
     loading: action.loading,
-    onPress: () => { void action.onPress(); },
+    onPress: () => { void runActionSafely(action, onActionError); },
   }));
   const inline = visible.length === 1 && menuItems.length === 0 &&
     (singleActionDisplay === 'icon' || (singleActionDisplay === 'text' && visible[0].label.length <= 6))
@@ -138,7 +141,7 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, singleAct
   const trailingAction = inline && singleActionDisplay === 'text' ? (
     <ActionButton variant="text" size="sm" textColor={toneColor(inline.tone)}
       disabled={inline.disabled} loading={inline.loading} accessibilityLabel={inline.label}
-      onPress={() => { void inline.onPress(); }}>
+      onPress={() => { void runActionSafely(inline, onActionError); }}>
       {inline.label}
     </ActionButton>
   ) : inline ? (
@@ -148,7 +151,7 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, singleAct
       accessibilityLabel={inline.label}
       disabled={inline.disabled}
       loading={inline.loading}
-      onPress={() => { void inline.onPress(); }}
+      onPress={() => { void runActionSafely(inline, onActionError); }}
     />
   ) : menuItems.length ? (
     <ActionMenu title={overflowTitle ?? '更多操作'} actions={menuItems.map((action) => ({
@@ -156,7 +159,7 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, singleAct
       label: action.label,
       disabled: action.disabled || action.loading,
       destructive: action.tone === 'danger',
-      onPress: action.onPress,
+      onPress: () => runActionSafely(action, onActionError),
     }))} />
   ) : undefined;
 
@@ -168,7 +171,7 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, singleAct
           {visible.map((action) => (
             <ListCard.Action key={action.id} tone={action.tone} disabled={action.disabled}
               loading={action.loading} accessibilityLabel={action.label}
-              onPress={() => { void action.onPress(); }}>
+              onPress={() => { void runActionSafely(action, onActionError); }}>
               {action.label}
             </ListCard.Action>
           ))}
