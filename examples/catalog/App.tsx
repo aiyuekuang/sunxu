@@ -39,6 +39,7 @@ import {
   LoadingView,
   ListActionCard,
   ListBulkActionBar,
+  createListBulkQueryKey,
   isListBulkSelected,
   setListBulkItem,
   setListBulkPage,
@@ -1875,7 +1876,7 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
       : right.code.localeCompare(left.code));
   const customerPageSize = 2;
   const visibleCustomers = filteredCustomers.slice(customerPage * customerPageSize, (customerPage + 1) * customerPageSize);
-  const customerQueryKey = JSON.stringify([keyword, customerFilterValues, customerStatus]);
+  const customerQueryKey = createListBulkQueryKey([keyword, customerFilterValues, customerStatus]);
   const selectedCustomerCount = customerSelection.mode === 'explicit'
     ? customerSelection.keys.length
     : Math.max(0, filteredCustomers.length - customerSelection.excludedKeys.length);

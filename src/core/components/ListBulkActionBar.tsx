@@ -6,6 +6,7 @@ import { ActionMenu } from './ActionMenu';
 import { AppText } from './AppText';
 import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Spacing, Typography } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { toast } from '../toast';
 
 /** Host-owned selection. queryKey identifies the applied query, including its scope. */
 export type ListBulkSelectionValue<Key> =
@@ -17,14 +18,26 @@ export type ListBulkRequestSelection<Filters> =
   | { mode: 'explicit'; ids: string[] }
   | { mode: 'all-matching'; filters: Filters; excludedIds: string[] };
 
-/** Convert UI state without fetching matching rows or sending the UI-only query key. */
+/** Stable identity for the applied, unpaginated JSON query. */
+export function createListBulkQueryKey(filters: unknown): string {
+  const key = JSON.stringify(filters, (_name, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+      : value);
+  if (key === undefined) throw new Error('批量筛选条件必须可序列化');
+  return key;
+}
+
+/** Convert UI state only when it still belongs to the applied query. */
 export function toListBulkRequestSelection<Filters>(
   selection: ListBulkSelectionValue<string>,
   filters: Filters,
 ): ListBulkRequestSelection<Filters> {
-  return selection.mode === 'explicit'
-    ? { mode: 'explicit', ids: [...new Set(selection.keys)] }
-    : { mode: 'all-matching', filters, excludedIds: [...new Set(selection.excludedKeys)] };
+  if (selection.mode === 'explicit') return { mode: 'explicit', ids: [...new Set(selection.keys)] };
+  if (selection.queryKey !== createListBulkQueryKey(filters)) {
+    throw new Error('筛选条件已变化，请重新选择');
+  }
+  return { mode: 'all-matching', filters, excludedIds: [...new Set(selection.excludedKeys)] };
 }
 
 /** In all-matching mode, key must belong to the identified query. */
@@ -172,12 +185,14 @@ export function ListBulkActionBar({
   const reportError = async (error: unknown, action: ListBulkActionDescriptor) => {
     if (!onActionError) {
       console.error(`[Sunxu] List bulk action "${action.id}" failed`, error);
+      toast.error('操作未完成，请刷新核对后重试');
       return;
     }
     try {
       await onActionError(error, action);
     } catch (reportErrorValue) {
       console.error(`[Sunxu] List bulk action error handler failed for "${action.id}"`, reportErrorValue);
+      toast.error('操作未完成，请刷新核对后重试');
     }
   };
 
