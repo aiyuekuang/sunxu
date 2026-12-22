@@ -725,6 +725,16 @@ function ComponentExamples({
               <ListCard.Subtitle>选择候选实体或直接拨打</ListCard.Subtitle>
             </ListCard>
             <ListActionCard
+              singleActionDisplay="text"
+              onPress={() => setFeedback('已打开记录示例')}
+              accessibilityLabel="打开记录示例"
+              actions={[
+                { id: 'favorite', label: '添加到我的收藏夹', shortLabel: '收藏', priority: 100, icon: 'heart-outline', tone: 'primary', onPress: () => setFeedback('已触发收藏示例') },
+              ]}
+            >
+              <ListCard.Title>单个操作示例</ListCard.Title>
+            </ListActionCard>
+            <ListActionCard
               onPress={() => setFeedback('已打开记录详情示例')}
               accessibilityLabel="打开记录详情示例"
               accessibilityHint="向左滑动查看更多操作"

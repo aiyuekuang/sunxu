@@ -17,6 +17,7 @@ export interface ListRecordAction {
   /** Higher values appear first. Equal values retain declaration order. */
   priority: number;
   icon: keyof typeof Ionicons.glyphMap;
+  /** Compact visible label for inline or swipe presentation. The full label remains the accessible name. */
   shortLabel?: string;
   /** Earliest allowed location. Defaults to visible. */
   minPlacement?: 'visible' | 'swipe' | 'overflow';
@@ -135,14 +136,15 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, onActionE
     loading: action.loading,
     onPress: () => { void runActionSafely(action, onActionError); },
   }));
+  const inlineLabel = visible[0]?.shortLabel?.trim() || visible[0]?.label;
   const inline = visible.length === 1 && menuItems.length === 0 &&
-    (singleActionDisplay === 'icon' || (singleActionDisplay === 'text' && visible[0].label.length <= 6))
+    (singleActionDisplay === 'icon' || (singleActionDisplay === 'text' && Boolean(inlineLabel) && Array.from(inlineLabel ?? '').length <= 6))
     ? visible[0] : undefined;
   const trailingAction = inline && singleActionDisplay === 'text' ? (
     <ActionButton variant="text" size="sm" textColor={toneColor(inline.tone)}
       disabled={inline.disabled} loading={inline.loading} accessibilityLabel={inline.label}
       onPress={() => { void runActionSafely(inline, onActionError); }}>
-      {inline.label}
+      {inlineLabel}
     </ActionButton>
   ) : inline ? (
     <IconActionButton
