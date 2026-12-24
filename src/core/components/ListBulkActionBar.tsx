@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { ActionButton, type ActionButtonIconName } from './ActionButton';
 import { ActionMenu } from './ActionMenu';
 import { AppText } from './AppText';
@@ -174,7 +174,7 @@ export function ListBulkActionBar({
   const pageMixed = selectedOnPage > 0 && !pageChecked;
   const matchingCount = selection.matchingCount;
   const selectionLabel = selection.scope === 'page'
-    ? selectedCount > selectedOnPage ? '含其他页' : pageLabel === '本页' ? '当前页' : pageLabel
+    ? selectedCount > selectedOnPage ? '含其他页' : ''
     : `筛选结果 · 共 ${matchingCount} 项`;
   const canSelectAllResults =
     selection.scope === 'page' &&
@@ -231,11 +231,11 @@ export function ListBulkActionBar({
             <AppText accessibilityLiveRegion="polite" style={[styles.count, { color: colors.text }]}>
               已选 {selectedCount} 项
             </AppText>
-            <AppText style={[styles.scope, { color: colors.textSecondary }]}>{selectionLabel}</AppText>
+            {selectionLabel ? (
+              <AppText style={[styles.scope, { color: colors.textSecondary }]}>{selectionLabel}</AppText>
+            ) : null}
             {busy || internalBusy ? (
-              <AppText accessibilityLiveRegion="polite" style={[styles.busyLabel, { color: colors.textSecondary }]}>
-                正在执行
-              </AppText>
+              <ActivityIndicator size="small" color={colors.textSecondary} accessibilityLabel="处理中" />
             ) : null}
           </View>
           <ActionButton
@@ -351,7 +351,6 @@ const styles = StyleSheet.create({
   },
   count: { ...Typography.bodyMedium },
   scope: { fontSize: FontSize.sm },
-  busyLabel: { fontSize: FontSize.sm },
   controlsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

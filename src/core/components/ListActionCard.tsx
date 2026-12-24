@@ -181,7 +181,7 @@ export function ListActionCard({ actions, actionLimits, overflowTitle, onActionE
             <ListCard.Action key={action.id} tone={action.tone} disabled={action.disabled}
               loading={action.loading} accessibilityLabel={action.label}
               onPress={() => { void runActionSafely(action, onActionError); }}>
-              {action.label}
+              {action.shortLabel?.trim() || action.label}
             </ListCard.Action>
           ))}
         </ListCard.Actions>
