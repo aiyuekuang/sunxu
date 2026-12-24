@@ -20,6 +20,7 @@ import {
   Spacing,
 } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { ActionMenu, type ActionMenuProps } from './ActionMenu';
 import { ActionButton, type ActionButtonIconName } from './ActionButton';
 import { AppText as Text } from './AppText';
 import { Divider } from './Divider';
@@ -41,7 +42,7 @@ export interface ListCardProps {
   accessibilityRole?: AccessibilityRole;
   /** Checked state for checkbox-style record selection. */
   checked?: boolean;
-  /** Independent checkbox for list-level selection. The card body remains the detail action. */
+  /** Active list selection. Selectable cards toggle as a whole; record actions are suppressed. */
   selection?: ListCardSelectionProps;
   /** One compact action, usually an IconActionButton, beside the card's information. */
   trailingAction?: React.ReactElement;
@@ -56,6 +57,8 @@ export interface ListCardSelectionProps {
   onCheckedChange: (checked: boolean) => void;
   accessibilityLabel: string;
   accessibilityHint?: string;
+  /** Tap target while bulk selection is active. Defaults to the whole selectable card. */
+  pressTarget?: 'checkbox' | 'card';
   disabled?: boolean;
   testID?: string;
 }
@@ -109,6 +112,8 @@ export interface ListCardActionsProps {
   children: React.ReactNode;
 }
 
+export interface ListCardMoreActionsProps extends ActionMenuProps {}
+
 /**
  * Shared list-card surface. Without press handlers it stays a plain View.
  * With separate actions, `onPress` applies only to the information area.
@@ -141,10 +146,21 @@ export function ListCard({
   const actionSections = cardChildren.filter(
     (child) => isValidElement(child) && child.type === CardActions,
   );
-  const contentChildren = cardChildren.filter(
-    (child) => !(isValidElement(child) && child.type === CardActions),
+  const moreActionSections = cardChildren.filter(
+    (child) => isValidElement(child) && child.type === CardMoreActions,
   );
-  const hasIndependentActions = Boolean(trailingAction) || actionSections.length > 0;
+  const contentChildren = cardChildren.filter(
+    (child) =>
+      !(isValidElement(child) && (child.type === CardActions || child.type === CardMoreActions)),
+  );
+  if (__DEV__ && trailingAction && moreActionSections.length > 0) {
+    console.warn('[Sunxu] ListCard accepts either trailingAction or ListCard.MoreActions, not both.');
+  }
+  const resolvedTrailingAction = selection
+    ? undefined
+    : trailingAction ?? (moreActionSections[0] as React.ReactElement | undefined);
+  const resolvedActionSections = selection ? [] : actionSections;
+  const hasIndependentActions = Boolean(resolvedTrailingAction) || resolvedActionSections.length > 0;
 
   const cardStyle = [
     styles.card,
@@ -159,7 +175,7 @@ export function ListCard({
   if (selection || hasIndependentActions) {
     const contentStyle = [
       styles.cardContent,
-      trailingAction && styles.trailingContent,
+      resolvedTrailingAction && styles.trailingContent,
       { opacity: disabled ? 0.5 : 1 },
     ];
     const information = contentChildren.length > 0 ? (
@@ -183,19 +199,38 @@ export function ListCard({
     ) : null;
     const body = (
       <>
-        {trailingAction ? (
+        {resolvedTrailingAction ? (
           <View style={styles.trailingRow}>
             {information}
-            <View collapsable={false} style={styles.trailingAction}>{trailingAction}</View>
+            <View collapsable={false} style={styles.trailingAction}>{resolvedTrailingAction}</View>
           </View>
         ) : information}
-        {actionSections}
+        {resolvedActionSections}
       </>
     );
 
     if (!selection) return <View style={cardStyle}>{body}</View>;
-
     const selectionDisabled = disabled || Boolean(selection.disabled);
+    if ((selection?.pressTarget ?? 'card') === 'card' && !selectionDisabled) {
+      return (
+        <Pressable
+          testID={selection.testID}
+          accessibilityRole="checkbox"
+          accessibilityLabel={selection.accessibilityLabel}
+          accessibilityHint={selection.accessibilityHint}
+          accessibilityState={{ checked: selection.checked, disabled: false }}
+          aria-checked={selection.checked}
+          onPress={() => selection.onCheckedChange(!selection.checked)}
+          style={({ pressed }) => [cardStyle, styles.selectionCard, { opacity: pressed ? 0.82 : 1 }]}
+        >
+          <View style={styles.selectionControl} pointerEvents="none">
+            <SelectionIndicator kind="checkbox" selected={selection.checked} />
+          </View>
+          <View style={[styles.selectionBody, styles.cardContent]}>{contentChildren}</View>
+        </Pressable>
+      );
+    }
+
     return (
       <View style={[cardStyle, styles.selectionCard]}>
         <Pressable
@@ -411,6 +446,11 @@ function CardActions({ children }: ListCardActionsProps) {
   );
 }
 
+/** Trailing, single-trigger overflow menu. Hidden while list selection is active. */
+function CardMoreActions(props: ListCardMoreActionsProps) {
+  return <ActionMenu {...props} />;
+}
+
 // Attach sub-components
 ListCard.Header = CardHeader;
 ListCard.Title = CardTitle;
@@ -420,6 +460,7 @@ ListCard.MetaText = MetaText;
 ListCard.Code = CardCode;
 ListCard.Action = CardAction;
 ListCard.Actions = CardActions;
+ListCard.MoreActions = CardMoreActions;
 
 const styles = StyleSheet.create({
   card: {

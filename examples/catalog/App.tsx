@@ -1997,8 +1997,9 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
             onPress={() => setScreen('detail')}
             selection={customerSelectionMode ? {
               checked: isListBulkSelected(customerSelection, customer.code),
+              pressTarget: 'card',
               accessibilityLabel: `选择客户 ${customer.name}`,
-              accessibilityHint: '点击勾选此客户；点击卡片内容打开详情',
+              accessibilityHint: '点击卡片选择或取消选择客户',
               onCheckedChange: (checked) => {
                 setCustomerSelection((current) => setListBulkItem(current, customer.code, checked));
               },
@@ -2013,6 +2014,10 @@ function Catalog({ isDark, onToggleTheme }: { isDark: boolean; onToggleTheme: ()
               <ListCard.MetaText>{customer.contact}</ListCard.MetaText>
               <ListCard.MetaText>近 30 天 12 笔订单</ListCard.MetaText>
             </ListCard.Meta>
+            <ListCard.MoreActions actions={[
+              { id: 'contact', label: '联系客户', onPress: () => toast.info(`联系 ${customer.name}`) },
+              { id: 'followups', label: '查看跟进', onPress: () => toast.info(`查看 ${customer.name} 的跟进`) },
+            ]} />
           </ListCard>
         ))}
         {filteredCustomers.length > customerPageSize ? (

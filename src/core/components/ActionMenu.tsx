@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle }
 import { FontSize, MIN_TOUCH_TARGET, MIN_TOUCH_TARGET_ANDROID, Radius, Spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { runActionSafely } from '../utils/run-action';
+import { ActionButton } from './ActionButton';
 import { AppText } from './AppText';
 import { BottomSheet } from './BottomSheet';
 import { IconActionButton } from './IconActionButton';
@@ -27,6 +28,10 @@ export interface ActionMenuProps {
   title?: string;
   triggerLabel?: string;
   triggerIcon?: ActionMenuIconName;
+  /** Optional visible label for contexts where the menu action is not self-evident. */
+  triggerText?: string;
+  /** Disables the trigger while the host cannot accept actions. */
+  disabled?: boolean;
   maxHeightRatio?: number;
   triggerStyle?: StyleProp<ViewStyle>;
   /** Receives rejected or thrown action errors; errors are logged if omitted. */
@@ -40,6 +45,8 @@ export function ActionMenu({
   title = '更多操作',
   triggerLabel = '更多操作',
   triggerIcon = 'dots-vertical',
+  triggerText,
+  disabled = false,
   maxHeightRatio = 0.72,
   triggerStyle,
   onActionError,
@@ -54,12 +61,26 @@ export function ActionMenu({
   return (
     <>
       <View style={triggerStyle}>
-        <IconActionButton
-          icon={triggerIcon}
-          accessibilityLabel={triggerLabel}
-          onPress={() => setVisible(true)}
-          testID={testID}
-        />
+        {triggerText ? (
+          <ActionButton
+            variant="text"
+            size="md"
+            disabled={disabled}
+            accessibilityLabel={triggerLabel}
+            onPress={() => setVisible(true)}
+            testID={testID}
+          >
+            {triggerText}
+          </ActionButton>
+        ) : (
+          <IconActionButton
+            icon={triggerIcon}
+            disabled={disabled}
+            accessibilityLabel={triggerLabel}
+            onPress={() => setVisible(true)}
+            testID={testID}
+          />
+        )}
       </View>
       <BottomSheet visible={visible} onClose={() => setVisible(false)} onDismiss={() => {
         const id = pendingActionId.current;

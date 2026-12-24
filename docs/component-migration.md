@@ -103,34 +103,38 @@ Catalog Web 在 390×844 和 320×740 视口验证了类型选择、清空、回
 
 ## ListCard 选择状态契约
 
-- **稳定任务**：在候选实体或可选记录列表里选中一个整卡项目；列表批量选择则通过独立复选框勾选记录。
-- **API**：单项候选选择继续使用受控 `selected`、`checked`、`accessibilityRole` 和 `disabled`。列表批量选择使用 `selection={{ checked, onCheckedChange, accessibilityLabel, accessibilityHint?, disabled?, testID? }}`；`selected` 只展示/宣布选中状态，不存储选择。不得仅设置 `checked` 就假定卡片有可见复选控件。
-- **状态与触控**：默认显示主题 surface 和细边线；选中使用主题 `primarySurface` 与主色边线区分；禁用通过原生 disabled 与降强调表达。提供 `selection` 时，卡片左侧独立复选控件负责勾选，卡片信息区仍可打开详情，卡片底部的 `ListCard.Actions` 仍是独立操作；任何一项点击都不应误触另一项。加载、错误和结果为空由列表容器负责。
-- **无障碍与边界**：复选控件使用 checkbox 语义并宣布 checked/disabled，保留至少 iOS 44pt、Android 48dp 触控范围；详情动作继续使用卡片原有 `accessibilityRole`、名称和提示。宿主管理记录 ID、筛选变化、禁用原因和选中集合；状态/视图筛选仍使用 `StatusTabs`/`SelectableChip`。
+- **稳定任务**：在列表批量模式中选择多条同构记录。普通浏览仍由卡片信息区打开详情；进入批量模式后，用户通过整张可选卡片选择或取消选择。
+- **API**：单项候选继续使用受控 `selected`、`checked`、`accessibilityRole` 和 `disabled`。列表批量选择使用 `selection={{ checked, onCheckedChange, accessibilityLabel, accessibilityHint?, pressTarget?, disabled?, testID? }}`。`pressTarget` 默认 `card`；只有业务明确要求保留卡片详情触控时才设为 `checkbox`。`selection` 只在批量模式有效期间传入；`selected` 只展示/宣布选中状态，不存储选择。
+- **普通态**：未传 `selection` 时不显示批量复选标记；卡片信息打开详情，尾随操作、更多操作菜单和底部常用动作按各自契约呈现。
+- **批量态**：传入 `selection` 后，卡片左侧显示复选标记并使用主色浅底和边线表达选中。可选记录以整卡作为唯一 checkbox 控件，点击任意卡片信息区域执行 `onCheckedChange`，不再打开详情；复选图形是装饰元素，不创建第二个读屏控件。`ListCard.Actions`、`ListCard.MoreActions`、`trailingAction` 均暂时隐藏，避免单条操作与批量选择争抢点击。退出批量态后恢复普通卡片和动作入口。
+- **不可选记录**：传入 `disabled: true` 时复选控件保持禁用；卡片信息仍可按普通详情动作打开，且单条卡片操作在批量态中仍隐藏。宿主负责解释记录为何不能批量选择，不把权限、业务状态或禁用原因写进通用卡片。
+- **无障碍与边界**：整卡选择使用 checkbox 语义并宣布 checked/disabled，保留 iOS 44pt、Android 48dp 热区；不可选记录的详情继续使用卡片原有语义。宿主管理记录 ID、筛选变化、禁用原因和选中集合；状态/视图筛选仍使用 `StatusTabs`/`SelectableChip`。
 
 ## ListScreenContainer 列表批量选择契约
 
-- **稳定任务**：为确实提供批量操作的列表，以一致结构进入、浏览和退出多选模式；批量操作贴近其作用的数据列表。
-- **入口与位置**：有可用批量操作时，通过 `ListFilterToolbar.bulkSelection` 提供统一入口。激活后通过 `ListScreenContainer.selectionToolbar` 插入 `ListBulkActionBar`；顺序固定为页头、搜索/筛选 `toolbar`、选择操作栏、结果区。批量栏不是详情底栏或全屏固定 footer，滚动结果不会被它覆盖。
-- **操作栏结构**：选择栏一直显示已选数量、当前选择范围、本页全选/半选/未选状态、一个主要动作、长尾动作菜单和“退出选择”。零项选中时仍保留范围、全选入口和退出控制；批量动作禁用，避免选择模式无处退出。窄屏和大字模式通过换行容纳内容，不裁切文案、不缩小控件触控目标。
+- **稳定任务**：从普通记录浏览显式进入选择模式，确定选择范围，执行批量动作，再明确退出并返回普通记录操作。
+- **入口与位置**：仅当宿主提供可用批量动作时，由 `ListFilterToolbar.bulkSelection` 在现有搜索/筛选工具栏提供“批量操作”入口。进入后入口隐藏，宿主通过 `ListScreenContainer.selectionToolbar` 插入 `ListBulkActionBar`；顺序固定为页头、搜索/筛选 `toolbar`、选择操作栏、结果区。批量栏随列表页布局，不固定覆盖列表，也不放在详情底栏或全屏 footer。
+- **激活状态**：模式开关与选中集合是不同状态。即使 `selectedCount` 为 0，批量栏也必须保持可见并提供“退出选择”；主要动作和更多动作禁用，页内/范围信息保留。进入时清空上次选择；筛选或查询口径变化时清空选择以防误操作，宿主可保留选择模式，方便用户在新范围继续选择。
+- **操作栏结构**：第一行呈现已选数量、选择范围、忙碌状态和退出入口；第二行将本页全选/半选/未选控件与主要动作、可见标签“更多”组合。只有当前页已全选且宿主支持扩大范围时，才额外显示“选择全部 N 项/筛选结果”。避免用多个可折行的内层容器把退出入口挤成单独一行。
+- **状态与恢复**：零项、部分选择、全选当前页、全选筛选结果、执行中和失败都沿用同一操作栏。执行中禁用重复提交和选择修改；取消参数面板返回原选择；失败或部分成功的选择保留、清理或重新映射由宿主按服务结果决定。退出总是清理或协调宿主选择状态。
 - **选择范围**：默认 `scope: 'page'` 表示显式 ID 选择。跨页保留时同时传入 `selectedOnPageCount`，以区分总已选和本页已选。 `selectableCount` 表示当前页可选数，`matchingCount` 如提供应为整个查询的匹配数；若包含尚未预检的记录，宿主需在执行前展示服务端预检结果。全选本页后才显示扩大范围的入口。已知可选数可使用 `onSelectAllResults(count)`，未知时可使用 `onSelectAllMatching()`。宿主确认范围后切换为 `scope: 'all-matching'`，提供本页及全范围计数。无限列表可用 `pageLabel="已加载"` 标明当前单位。
 - **选择值**：`ListBulkSelectionValue<Key>` 使用 `explicit/keys` 或 `all-matching/queryKey/excludedKeys`。宿主管理查询引用、权限、计数与请求；`queryKey` 只标识已应用查询，可由宿主映射到服务端范围凭证。使用 `isListBulkSelected`、`setListBulkItem`、`setListBulkPage` 更新当前查询中的可选 ID。全选后取消单条或本页将加入排除项。搜索、筛选、业务范围改变时清除旧选择；异步获取范围时丢弃过期响应。排序不改变成员范围时可以保留，分页按既定范围处理。
 - **请求值**：`ListBulkRequestSelection<Filters>` 为 `explicit/ids` 或 `all-matching/filters/excludedIds`。使用 `createListBulkQueryKey(filters)` 为已应用的无分页 JSON 查询生成标识，选择时保存该标识。`toListBulkRequestSelection(selection, filters)` 会拒绝标识与当前查询不一致的选择。宿主提供去分页的领域查询参数，服务端重新校验查询、权限、租户与业务状态。全选不读取所有页面或收集全部 ID。若列表总数包含尚未完成业务预检的记录，范围计数表示匹配记录数。服务端支持业务预检时展示可处理与阻断数量，其他动作说明执行时逐项校验。大批量操作由服务端负责预检、执行和进度查询。
-- **本次验收**：请求转换与类型检查已完成，移动端实际渲染未验证，标记为 `UNVERIFIED`。
-- **动作 schema**：`ListBulkActionDescriptor` 使用稳定 `id`、可见 `label`、可选图标、主/中性/危险语义、disabled/loading 与可访问名称。一个 `primary` 常驻，其余动作放入 `overflow`。授权过滤、业务前置条件、危险操作确认、请求、成功/部分成功结果均由宿主负责；组件只 dispatch 稳定动作描述，防重复提交并展示执行态。失败由 `onActionError` 交回宿主，保留其选择集合以便修正或重试；成功后清空、保留或只清理成功记录也由宿主决定。
-- **空间与视觉**：沿用页面 surface 和主题 hairline 分隔线，左右采用 `Spacing.base`（16dp）内边距，控件间距优先 `Spacing.sm`（8dp）；数量采用 `Typography.bodyMedium` 级别，范围说明为辅助文字。选择栏单独占用内容高度，结果区在布局中自然缩小；宽屏尽量一行，窄屏可换为两行，动作按优先级排列并保持 iOS 44pt、Android 48dp 可达热区。
+- **动作 schema**：`ListBulkActionDescriptor` 使用稳定 `id`、可见 `label`、可选图标、主/中性/危险语义、disabled/loading 与可访问名称。一个 `primary` 常驻，其余动作进入标有“更多”的菜单。授权过滤、业务前置条件、危险操作确认、请求、成功/部分成功结果均由宿主负责；组件只 dispatch 稳定动作描述、防重复提交并展示执行态。失败由 `onActionError` 交回宿主，成功后清空、保留或只清理成功记录也由宿主决定。
+- **空间与视觉**：沿用页面 surface 和主题 hairline 分隔线，左右采用 `Spacing.base`（16dp）内边距，控件间距优先 `Spacing.sm`（8dp）；数量采用 `Typography.bodyMedium` 级别，范围说明为辅助文字。默认使用摘要/退出行与选择/动作行；窄容器和大字模式可让控制行换行，但不得裁切文案、缩小触控目标或把退出入口孤立到额外一行。主要操作、更多菜单与退出均保持至少 iOS 44pt、Android 48dp 可达热区。
 - **边界**：列表数据、选择 ID、筛选/分页、跨页或全查询状态、权限、导航、API 与确认流程由宿主管理。Sunxu 不直接请求、推断权限或自动清空选择。
 - **兼容性**：旧公开导出 `MultiSelectBar` 保留原 props 与“零项不渲染”等行为并标记弃用；新列表统一使用 `ListBulkActionBar`，不把旧 `total` 重新解释为查询总量。
 
 ## ListCard.Actions 与 SwipeableRow 列表操作契约
 
-- **稳定任务**：在记录卡片底部直接提供最常用的记录级操作，把低频操作收进按需展开的左滑区，减少卡片高度和动作竞争。
-- **组件分工**：`ListCard.Actions` 只承载卡片底部可见操作；常用操作最多 3 个。每个按钮使用 `ListCard.Action`，由它统一套用 Sunxu `ActionButton` 的 `text` 变体、紧凑尺寸和语义色；`ListCard.Actions` 自动等分按钮并插入主题分隔线。`SwipeableRow.rightActions` 承载低频操作和第 4 项起的溢出动作，由 `SwipeableRow` 统一处理左滑展开、行详情点击及动作按钮的禁用/加载状态。
+- **组件分工**：`ListCard.Actions` 只承载卡片底部最多 3 个常用、可见记录操作；每项用 `ListCard.Action`，由它统一套用 Sunxu `ActionButton` 的 `text` 变体、紧凑尺寸和语义色。单一低频/更多菜单用 `ListCard.MoreActions`，在记录信息右侧提供一个独立触控入口。`SwipeableRow.rightActions` 承载可直接触发的低频动作，由 `SwipeableRow` 统一处理左滑展开、行详情点击及动作按钮的禁用/加载状态。
+- **组合入口**：动作数量、频率和顺序稳定可由优先级描述时，使用 `ListActionCard`。默认最多显示 3 个常用动作、2 个左滑动作，余下的低频动作进入 `ListCard.MoreActions` 菜单；宿主可用 `actionLimits` 与 `minPlacement` 调整分配。只有一个菜单触发器时，直接组合 `ListCard.MoreActions`；不得把整个 `ActionMenu` 放进 `ListCard.Actions`，那会把省略号放到底部常用动作区。
 - **单个行内动作**：只需保留一个独立、常用图标动作时，通过 `ListCard.trailingAction` 传入 `IconActionButton`，例如号码列表拨打或分组选项置顶。信息区允许按可用宽度收缩或换行，行尾动作保留 iOS 44pt、Android 48dp 的空间。宿主给按钮设置独立可访问名称和所需的选中、禁用或加载状态。需要多个带文字的动作时，仍使用底部 `ListCard.Actions`。
 - **视觉与响应式**：可见操作保持单行、轻量，不堆叠成多行全宽实心或描边按钮。只有一个明确主操作时才可用主色文字强调；分隔线使用主题色并在浅色、深色主题下都清楚可见。窄屏、长文案或大字模式下优先把低优先级操作移入左滑区，不压缩触控目标或让按钮换行。
 - **动作和数据边界**：操作、权限、业务状态和回调由宿主提供；组件只负责呈现和交互。左滑只展开操作区，不直接提交删除等高风险动作。滑动区内每项操作都须保留键盘和辅助技术可到达的非手势入口（如该记录详情中的操作菜单）；关键操作还须有清楚可见的非手势入口。
-- **行点击与组合**：卡片含 `ListCard.Actions` 或 `trailingAction` 时，详情点击由 `ListCard.onPress` 持有。卡片信息区、行尾动作和底部操作区各自拥有触控目标，`ListCard.Action` 自动阻止事件冒泡。此时 `SwipeableRow` 只承载左滑操作。没有卡片内操作区时，详情点击可由 `SwipeableRow.onPress` 或 `ListCard.onPress` 持有。
-- **API 与边界**：`ListCard.Action` 提供 `neutral`、`primary`、`success`、`warning`、`danger` 语义色，以及禁用、加载、无障碍名称和提示；`ListCard.Actions` 自动插入分隔线，开发态发现超过 3 个可见操作时只警告、不截断或丢弃动作。组件不会自动替宿主拆分溢出动作；宿主将低频/第 4 项起的动作传给外层 `SwipeableRow.rightActions`。非交互提示内容可继续放在 `ListCard.Actions` 中，并显示在按钮栏上方。
+- **选择态**：传入 `ListCard.selection` 后，卡片底部常用操作、尾随动作、`ListCard.MoreActions` 与 `ListActionCard` 的左滑/溢出动作全部暂时隐藏。可选整卡作为单一 checkbox 触控目标；详情与单条操作在退出选择模式后恢复。任何包裹该卡片的 `SwipeableRow` 也须由宿主在选择态卸载。
+- **行点击与组合**：普通态卡片含 `ListCard.Actions`、`ListCard.MoreActions` 或 `trailingAction` 时，详情点击由 `ListCard.onPress` 持有。卡片信息区、尾随菜单和底部操作区各自拥有触控目标；`ListCard.Action` 自动阻止事件冒泡。此时 `SwipeableRow` 只承载左滑操作。没有卡片内操作区时，详情点击可由 `SwipeableRow.onPress` 或 `ListCard.onPress` 持有。
+- **API 与边界**：`ListCard.Action` 提供 `neutral`、`primary`、`success`、`warning`、`danger` 语义色，以及禁用、加载、无障碍名称和提示；`ListCard.Actions` 自动插入分隔线，开发态发现超过 3 个可见操作时只警告、不截断或丢弃动作。`ListCard.MoreActions` 接收 `ActionMenu` 公开属性，提供一组低频操作的尾随菜单。`ListActionCard` 负责按优先级分配，选择态下隐藏该记录全部动作。非交互提示可放在 `ListCard.Actions` 的 supporting 内容中。
 - **可选图标**：`ListCard.Action` 的 `icon` 使用 `ActionButtonIconName`，在可见文案前呈现与文字同色的装饰图标。默认仅显示文字。整项仍为一个按钮，字符串文案作为默认无障碍名称，可用 `accessibilityLabel` 指定更完整的名称。加载时进度指示器占用图标位置，禁用、按压与触控尺寸沿用 `ActionButton`。
 - **最近邻替代及拒绝原因**：把多个动作做成上下堆叠的大按钮会拉长每条记录并让次要动作获得过高视觉权重；把 4 个以上按钮全部常驻则会挤压记录信息，因此不采用这两种布局。
 
@@ -837,6 +841,8 @@ const filters = [{
 可选的禁用、加载、语义色和短文案随动作传入。优先级越大越靠前，同优先级保持声明顺序。
 `actionLimits.visible` 默认 3，范围 0–3。余下动作按顺序进入 `swipe`（默认 2），
 超过侧滑容量的动作进入省略号菜单。容量不含省略号入口。默认在底部以文字展示单个可见动作。设置 `singleActionDisplay="icon"` 或 `"text"` 后，单个可见动作且无溢出菜单时可放在行尾。文字模式优先使用 `shortLabel`，未设置时使用 `label`；超过 6 个字符时仍使用底部。读屏始终使用完整 `label`。侧滑也优先显示 `shortLabel`。
+底部操作以等宽分段和主题分隔线呈现。组件根据窗口宽度与字体缩放降低可见数量，余下动作继续按侧滑、菜单顺序分配。省略号位于卡片信息右侧；Web 和读屏开启时，侧滑动作也进入菜单以提供非手势入口。传入 `selection` 时隐藏全部单条动作并停用侧滑。
+本次布局的设备截图、手势及几何检查为 `UNVERIFIED`。
 `minPlacement` 可将动作限制在侧滑或菜单及更深位置，避免低频操作因其他动作缺失而提升。
 宿主须在记录详情提供侧滑动作的非手势入口。无详情点击的记录在读屏开启或 Web 端会提供更多操作入口。动作执行、权限和结果反馈由宿主负责。
 `distributeListActions` 提供相同的分配结果供调用方检查。

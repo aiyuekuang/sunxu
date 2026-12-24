@@ -226,43 +226,90 @@ export function ListBulkActionBar({
       style={[styles.container, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}
     >
       <View style={styles.layout}>
-        <View style={styles.summary}>
-          <AppText style={[styles.count, { color: colors.text }]}>已选 {selectedCount} 项</AppText>
-          <AppText style={[styles.scope, { color: colors.textSecondary }]}>{selectionLabel}</AppText>
-          {busy || internalBusy ? (
-            <AppText accessibilityLiveRegion="polite" style={[styles.busyLabel, { color: colors.textSecondary }]}>
-              正在执行
+        <View style={styles.summaryRow}>
+          <View style={styles.summary}>
+            <AppText accessibilityLiveRegion="polite" style={[styles.count, { color: colors.text }]}>
+              已选 {selectedCount} 项
             </AppText>
-          ) : null}
+            <AppText style={[styles.scope, { color: colors.textSecondary }]}>{selectionLabel}</AppText>
+            {busy || internalBusy ? (
+              <AppText accessibilityLiveRegion="polite" style={[styles.busyLabel, { color: colors.textSecondary }]}>
+                正在执行
+              </AppText>
+            ) : null}
+          </View>
+          <ActionButton
+            variant="text"
+            size="sm"
+            textColor={colors.textSecondary}
+            disabled={unavailable}
+            accessibilityLabel="退出选择模式"
+            testID={testID ? `${testID}-exit` : undefined}
+            onPress={onExitSelection}
+          >
+            退出选择
+          </ActionButton>
         </View>
 
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityLabel={`选择${pageLabel} ${selectableOnPage} 项`}
-          accessibilityHint={pageChecked ? `取消选择${pageLabel}记录` : `选择${pageLabel}可操作的记录`}
-          accessibilityState={{ checked: pageMixed ? 'mixed' : pageChecked, disabled: unavailable || selectableOnPage === 0 }}
-          aria-checked={pageMixed ? 'mixed' : pageChecked}
-          aria-disabled={unavailable || selectableOnPage === 0}
-          disabled={unavailable || selectableOnPage === 0}
-          onPress={() => onTogglePageSelection(!pageChecked)}
-          style={({ pressed }) => [
-            styles.pageToggle,
-            { opacity: unavailable || selectableOnPage === 0 ? 0.45 : pressed ? 0.72 : 1 },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name={pageMixed ? 'minus-box-outline' : pageChecked ? 'checkbox-marked' : 'checkbox-blank-outline'}
-            size={20}
-            color={pageChecked || pageMixed ? colors.primary : colors.textTertiary}
-            accessible={false}
-          />
-          <AppText style={[styles.pageToggleLabel, { color: colors.textSecondary }]}>{`全选${pageLabel}`}</AppText>
-        </Pressable>
+        <View style={styles.controlsRow}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={`选择${pageLabel} ${selectableOnPage} 项`}
+            accessibilityHint={pageChecked ? `取消选择${pageLabel}记录` : `选择${pageLabel}可操作的记录`}
+            accessibilityState={{ checked: pageMixed ? 'mixed' : pageChecked, disabled: unavailable || selectableOnPage === 0 }}
+            aria-checked={pageMixed ? 'mixed' : pageChecked}
+            aria-disabled={unavailable || selectableOnPage === 0}
+            disabled={unavailable || selectableOnPage === 0}
+            onPress={() => onTogglePageSelection(!pageChecked)}
+            style={({ pressed }) => [
+              styles.pageToggle,
+              { opacity: unavailable || selectableOnPage === 0 ? 0.45 : pressed ? 0.72 : 1 },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name={pageMixed ? 'minus-box-outline' : pageChecked ? 'checkbox-marked' : 'checkbox-blank-outline'}
+              size={20}
+              color={pageChecked || pageMixed ? colors.primary : colors.textTertiary}
+              accessible={false}
+            />
+            <AppText style={[styles.pageToggleLabel, { color: colors.textSecondary }]}>{`全选${pageLabel}`}</AppText>
+          </Pressable>
+
+          <View style={styles.actions}>
+            {actions.primary ? (
+              <ActionButton
+                variant={actions.primary.tone === 'danger' ? 'danger' : actions.primary.tone === 'neutral' ? 'secondary' : 'primary'}
+                size="md"
+                icon={actions.primary.icon}
+                disabled={unavailable || actions.primary.disabled || selectedCount === 0}
+                loading={actions.primary.loading || busyActionId === actions.primary.id}
+                accessibilityLabel={actions.primary.accessibilityLabel ?? actions.primary.label}
+                testID={testID ? `${testID}-primary-action` : undefined}
+                onPress={() => void runAction(actions.primary!)}
+              >
+                {actions.primary.label}
+              </ActionButton>
+            ) : null}
+            {overflowActions.length > 0 ? (
+              <ActionMenu
+                actions={overflowActions}
+                triggerLabel="更多批量操作"
+                triggerText="更多"
+                disabled={unavailable || selectedCount === 0}
+                title="更多批量操作"
+                triggerStyle={styles.overflowTrigger}
+                testID={testID ? `${testID}-overflow` : undefined}
+              />
+            ) : null}
+          </View>
+        </View>
 
         {canSelectAllResults ? (
           <ActionButton
             variant="text"
-            size="md"
+            size="sm"
+            style={styles.expandScope}
+            textColor={colors.primary}
             disabled={unavailable}
             accessibilityLabel={matchingCount === undefined ? '选择全部筛选结果' : `选择全部筛选结果，共 ${matchingCount} 项`}
             onPress={() => {
@@ -273,43 +320,6 @@ export function ListBulkActionBar({
             {matchingCount === undefined ? '选择全部筛选结果' : `选择全部 ${matchingCount} 项`}
           </ActionButton>
         ) : null}
-
-        <View style={styles.actions}>
-          {actions.primary ? (
-            <ActionButton
-              variant={actions.primary.tone === 'danger' ? 'danger' : actions.primary.tone === 'neutral' ? 'secondary' : 'primary'}
-              size="md"
-              icon={actions.primary.icon}
-              disabled={unavailable || actions.primary.disabled || selectedCount === 0}
-              loading={actions.primary.loading || busyActionId === actions.primary.id}
-              accessibilityLabel={actions.primary.accessibilityLabel ?? actions.primary.label}
-              testID={testID ? `${testID}-primary-action` : undefined}
-              onPress={() => void runAction(actions.primary!)}
-            >
-              {actions.primary.label}
-            </ActionButton>
-          ) : null}
-          {overflowActions.length > 0 ? (
-            <ActionMenu
-              actions={overflowActions}
-              triggerLabel="更多批量操作"
-              title="更多批量操作"
-              triggerStyle={styles.overflowTrigger}
-              testID={testID ? `${testID}-overflow` : undefined}
-            />
-          ) : null}
-          <ActionButton
-            variant="text"
-            size="md"
-            textColor={colors.textSecondary}
-            disabled={unavailable}
-            accessibilityLabel="退出选择模式"
-            testID={testID ? `${testID}-exit` : undefined}
-            onPress={onExitSelection}
-          >
-            退出选择
-          </ActionButton>
-        </View>
       </View>
     </View>
   );
@@ -323,18 +333,17 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  layout: {
+  layout: { gap: Spacing.xs },
+  summaryRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: Spacing.sm,
-    rowGap: Spacing.xs,
+    justifyContent: 'space-between',
+    gap: Spacing.xs,
+    minHeight: Platform.OS === 'android' ? MIN_TOUCH_TARGET_ANDROID : MIN_TOUCH_TARGET,
   },
   summary: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 112,
-    minHeight: MIN_PAGE_TARGET,
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -343,21 +352,30 @@ const styles = StyleSheet.create({
   count: { ...Typography.bodyMedium },
   scope: { fontSize: FontSize.sm },
   busyLabel: { fontSize: FontSize.sm },
+  controlsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: Spacing.sm,
+    rowGap: Spacing.xs,
+  },
   pageToggle: {
     minHeight: MIN_PAGE_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
     paddingHorizontal: Spacing.xs,
+    flexShrink: 1,
   },
   pageToggleLabel: { fontSize: FontSize.sm },
   actions: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'flex-end',
     gap: Spacing.xs,
     marginLeft: 'auto',
+    flexShrink: 0,
   },
   overflowTrigger: { minHeight: MIN_PAGE_TARGET, justifyContent: 'center' },
+  expandScope: { alignSelf: 'flex-start', marginLeft: Spacing.xs },
 });

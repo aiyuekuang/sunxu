@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type React from 'react';
 import { useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Platform, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { runActionSafely } from '../utils/run-action';
 import { ActionMenu } from './ActionMenu';
@@ -90,7 +90,6 @@ const subscribeScreenReader = (listener: () => void) => {
 };
 const getScreenReaderSnapshot = () => Platform.OS === 'web' || screenReaderEnabled;
 const getServerScreenReaderSnapshot = () => false;
-const subscribeNothing = () => () => {};
 
 export interface ListActionCardProps extends Omit<ListCardProps, 'trailingAction'> {
   actions: readonly ListRecordAction[];
@@ -109,12 +108,20 @@ export interface ListActionCardProps extends Omit<ListCardProps, 'trailingAction
  */
 export function ListActionCard({ actions, actionLimits, overflowTitle, onActionError, singleActionDisplay = 'footer', children, ...cardProps }: ListActionCardProps) {
   const { colors } = useTheme();
-  const { visible, swipe, overflow } = distributeListActions(actions, actionLimits);
+  const { width, fontScale } = useWindowDimensions();
+  // Keep the segmented row on one line as the available width or text size changes.
+  const visibleLimit = Math.min(actionLimits?.visible ?? 3,
+    width / fontScale < 300 ? 1 : width / fontScale < 360 ? 2 : 3);
+  const allocation = distributeListActions(actions, { ...actionLimits, visible: visibleLimit });
+  const selectionActive = Boolean(cardProps.selection);
+  const visible = selectionActive ? [] : allocation.visible;
+  const swipe = selectionActive ? [] : allocation.swipe;
+  const overflow = selectionActive ? [] : allocation.overflow;
   const needsAlternative = useSyncExternalStore(
-    cardProps.onPress ? subscribeNothing : subscribeScreenReader,
+    subscribeScreenReader,
     getScreenReaderSnapshot, getServerScreenReaderSnapshot,
-  ) && !cardProps.onPress;
-  // Rows without a detail action need a non-gesture route to their swipe actions.
+  );
+  // Web and screen-reader users need a non-gesture route to every swipe action.
   const swipeItems = needsAlternative ? [] : swipe;
   const menuItems = needsAlternative ? [...swipe, ...overflow] : overflow;
   const toneColor = (tone?: ListCardActionTone) => {
